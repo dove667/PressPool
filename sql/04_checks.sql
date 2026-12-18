@@ -2,11 +2,12 @@
 -- A failing assertion raises SQLSTATE 45000. The handler rolls back unexpected errors, too.
 SET NAMES utf8mb4;
 DELIMITER $$
-CREATE PROCEDURE IF NOT EXISTS check_press_pool()
+CREATE PROCEDURE IF NOT EXISTS check_press_pool_v2()
 BEGIN
     DECLARE subtype_created, wrong_subtype, missing_subtype, bad_order,
             duplicate_grant, bad_window, bad_reference, backward_edge,
-            moved_time, start_included, end_excluded, grant_inserted INT DEFAULT 0;
+            moved_time, start_included, end_excluded, grant_inserted,
+            missing_credit, bad_decision INT DEFAULT 0;
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
@@ -32,6 +33,17 @@ BEGIN
     BEGIN
         DECLARE CONTINUE HANDLER FOR 1062 SET bad_order = 1;
         INSERT INTO credit VALUES (4294967290, 2, 'Photo editor', 1);
+    END;
+    -- The asset and contributor both exist, but the pair has no credit.
+    BEGIN
+        DECLARE CONTINUE HANDLER FOR 1452 SET missing_credit = 1;
+        INSERT INTO credit_review VALUES (4294967290, 4294967290, 2, 'Approved');
+    END;
+    BEGIN
+        -- Strict mode rejects an invalid ENUM. The CHECK also rejects the
+        -- empty ENUM value produced by permissive mode.
+        DECLARE CONTINUE HANDLER FOR 1265, 3819 SET bad_decision = 1;
+        INSERT INTO credit_review VALUES (4294967291, 4294967290, 1, 'Pending');
     END;
 
     INSERT INTO asset_version VALUES
@@ -77,19 +89,20 @@ BEGIN
     END IF;
     IF NOT (subtype_created AND wrong_subtype AND missing_subtype AND bad_order
             AND duplicate_grant AND bad_window AND bad_reference AND backward_edge
-            AND moved_time AND start_included AND end_excluded AND grant_inserted) THEN
+            AND moved_time AND start_included AND end_excluded AND grant_inserted
+            AND missing_credit AND bad_decision) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A press-pool integrity assertion failed';
     END IF;
-    SELECT '12 / 12 passed' AS integrity_tests, 'Rolled back' AS test_records;
+    SELECT '14 / 14 passed' AS integrity_tests, 'Rolled back' AS test_records;
 END$$
 DELIMITER ;
-CALL check_press_pool();
+CALL check_press_pool_v2();
 
 -- Review the actual column definitions and defaults in the selected schema.
 SELECT table_name, column_name, column_type, is_nullable, column_default, column_key
 FROM information_schema.columns
 WHERE table_schema = DATABASE()
   AND table_name IN ('press_event','contributor','media_asset','photograph','video_clip',
-                     'credit','asset_version','version_source','media_outlet','use_category',
+                     'credit','credit_review','asset_version','version_source','media_outlet','use_category',
                      'publication_grant')
 ORDER BY table_name, ordinal_position;

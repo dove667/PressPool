@@ -12,10 +12,15 @@
   <a class="wordmark" href="#rights" aria-label="Press Pool home"><i class="stamp"></i>Press Pool</a>
   <nav aria-label="Workspace"><a href="#rights">Rights desk</a><a href="#assets">Asset library</a><a href="#sql">SQL explorer</a></nav>
   <span id="connection" class="connection">Connecting</span>
+  <button id="coachToggle" class="link" aria-controls="coach" aria-expanded="false" title="中文演示指引" disabled>Guide</button>
   <button id="add" class="primary" disabled><b aria-hidden="true">＋</b> New grant</button>
 </div></header>
 <main class="wrap">
   <div id="fatal" role="alert" hidden></div>
+  <section id="coach" lang="zh-CN" hidden aria-label="演示指引">
+    <div aria-live="polite"><strong id="coachTitle"></strong><p id="coachBody"></p></div>
+    <button class="secondary" id="coachNext"></button>
+  </section>
   <section id="rights" hidden>
     <div class="intro"><div><div class="eyebrow">APEC &nbsp;/&nbsp; HOST PRESS CENTRE</div>
       <h1>Publication rights</h1></div>
@@ -52,6 +57,7 @@
 </main>
 <dialog id="formModal"><div class="dialoghead"><h2>New publication grant</h2><button class="close" aria-label="Close">×</button></div>
   <form id="entry">
+    <p lang="zh-CN" id="coachForm" hidden>第 3 步　核对 A1 原图 V1、Pacific News 和 Television。保留默认时间，点底部 Save grant 写入一次。</p>
     <div class="preview" id="preview"></div>
     <div class="row pair"><label>Media asset<select id="assetPick" name="asset_id" required></select></label>
     <label>Version<select id="versionPick" name="version_no" required></select></label></div>

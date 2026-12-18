@@ -63,6 +63,18 @@ CREATE TABLE IF NOT EXISTS credit (
     CONSTRAINT ck_credit_role CHECK (CHAR_LENGTH(TRIM(principal_role)) > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Each review checks one specific byline credit. The same credit may be
+-- reviewed again without overwriting the previous decision.
+CREATE TABLE IF NOT EXISTS credit_review (
+    review_id      INT UNSIGNED NOT NULL PRIMARY KEY,
+    asset_id       INT UNSIGNED NOT NULL,
+    contributor_id INT UNSIGNED NOT NULL,
+    decision       ENUM('Approved','Needs revision','Rejected') NOT NULL,
+    CONSTRAINT fk_review_credit FOREIGN KEY (asset_id, contributor_id)
+        REFERENCES credit(asset_id, contributor_id),
+    CONSTRAINT ck_review_decision CHECK (decision IN ('Approved','Needs revision','Rejected'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS asset_version (
     asset_id   INT UNSIGNED NOT NULL,
     version_no SMALLINT UNSIGNED NOT NULL,

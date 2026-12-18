@@ -3,7 +3,7 @@ import re
 from database import SQL
 
 TABLES = ["press_event", "contributor", "media_asset", "photograph", "video_clip",
-          "credit", "asset_version", "version_source", "media_outlet", "use_category",
+          "credit", "credit_review", "asset_version", "version_source", "media_outlet", "use_category",
           "publication_grant"]
 REPORTS = {}
 for part in re.split(r"(?m)(?=^-- Q\d+\.)", (SQL / "03_queries.sql").read_text(encoding="utf-8-sig")):

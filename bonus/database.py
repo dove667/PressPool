@@ -14,7 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SQL = ROOT / "sql"
 DB_NAME = "apec_press_pool"
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-SERVER = "mysqld.exe" if os.name == "nt" else "mysqld"
+WINDOWS = os.name == "nt"
+SERVER = "mysqld.exe" if WINDOWS else "mysqld"
+CLIENT = "mysql.exe" if WINDOWS else "mysql"
 
 
 class QueryError(Exception):
@@ -26,7 +28,7 @@ class QueryError(Exception):
 
 def install_folders():
     """Bin folders of the standard MySQL Server installations on this platform."""
-    if os.name == "nt":
+    if WINDOWS:
         program_files = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "MySQL"
         return [program_files / name / "bin" for name in ("MySQL Server 8.0", "MySQL Server 8.4")]
     if sys.platform == "darwin":
@@ -38,14 +40,20 @@ def install_folders():
 
 
 def mysql_bin():
+    def usable(folder):
+        return all((folder / name).is_file() for name in (CLIENT, SERVER))
+
     explicit = os.environ.get("MYSQL_BIN")
     if explicit:
-        return Path(explicit)
+        location = Path(explicit.strip('"')).expanduser().resolve()
+        if not usable(location):
+            raise RuntimeError(f"MYSQL_BIN must contain both {CLIENT} and {SERVER}: {location}")
+        return location
     for location in install_folders():
-        if (location / SERVER).exists():
+        if usable(location):
             return location.resolve()
     server = shutil.which(SERVER)
-    if server:
+    if server and usable(Path(server).parent):
         # Homebrew links the binaries into a shared bin folder, so follow the link to the real one.
         return Path(server).resolve().parent
     raise RuntimeError("Install MySQL Server 8.0.29+ or set MYSQL_BIN to the folder containing mysql and mysqld.")
@@ -74,7 +82,7 @@ class LocalDatabase:
         env = os.environ.copy()
         env["MYSQL_PWD"] = self.secret if admin else self.app_secret
         env["MYSQL_TEST_LOGIN_FILE"] = str(self.home / "no-login-file")
-        args = [str(self.bin / "mysql"), "--no-defaults", "--protocol=TCP",
+        args = [str(self.bin / CLIENT), "--no-defaults", "--protocol=TCP",
                 "--host=127.0.0.1", "--port=" + str(self.port), "--user=" + user,
                 "--connect-timeout=3", "--default-character-set=utf8mb4", "--batch"]
         if xml:
@@ -98,16 +106,30 @@ class LocalDatabase:
         server = [str(self.bin / SERVER), "--no-defaults", "--basedir=" + str(self.bin.parent),
                   "--datadir=" + str(self.data), "--skip-log-bin", "--mysqlx=OFF",
                   "--secure-file-priv=NULL", "--innodb-buffer-pool-size=64M", "--console"]
-        if os.name != "nt":
+        if not WINDOWS:
             # The default socket path is shared by every MySQL server on the machine. Keep this
             # instance's socket in its own folder so it cannot replace another server's socket.
             server.append("--socket=" + str(self.home / "instance.sock"))
         log = self.home / "mysql.log"
+        # A mistyped --state must never turn a regular MySQL installation into
+        # the demo instance. Recognize existing classroom data from earlier builds.
+        marker = self.data / ".press-pool-demo"
+        if self.data.exists():
+            legacy_demo = log.is_file() and (self.data / DB_NAME / "press_event.ibd").is_file()
+            if self.data.resolve() != self.data or not (marker.is_file() or legacy_demo):
+                raise RuntimeError(
+                    f"Unrecognized MySQL data folder: {self.data}. "
+                    "Choose another demo folder or run Practice.bat."
+                )
         if not self.data.exists():
             print("Preparing a separate local MySQL data directory...", flush=True)
-            with log.open("ab") as output:
-                subprocess.run(server + ["--initialize-insecure"], check=True, stdout=output,
-                               stderr=subprocess.STDOUT, timeout=150, creationflags=FLAGS)
+            try:
+                with log.open("ab") as output:
+                    subprocess.run(server + ["--initialize-insecure"], check=True, stdout=output,
+                                   stderr=subprocess.STDOUT, timeout=150, creationflags=FLAGS)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+                raise RuntimeError(f"MySQL initialization failed. Check {log}.") from error
+            marker.touch()
         boot = self.home / ("init-" + secrets.token_hex(6) + ".sql")
         boot.write_text(
             f"ALTER USER 'root'@'localhost' IDENTIFIED BY '{self.secret}';\n"
@@ -137,8 +159,8 @@ class LocalDatabase:
             boot.unlink(missing_ok=True)
         self.run((SQL / "01_schema.sql").read_text(encoding="utf-8-sig"), admin=True)
         self.run(f"GRANT INSERT ON {DB_NAME}.publication_grant TO 'pressdesk'@'localhost';", admin=True)
-        if not self.rows("SELECT event_id FROM press_event LIMIT 1;"):
-            self.run((SQL / "02_sample.sql").read_text(encoding="utf-8-sig"), admin=True)
+        # The seed procedure also adds reviews to older copies of this demo.
+        self.run((SQL / "02_sample.sql").read_text(encoding="utf-8-sig"), admin=True)
 
     def close(self):
         if self.server is not None and self.server.poll() is None:

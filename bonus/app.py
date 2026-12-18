@@ -82,6 +82,8 @@ def catalog(db):
             "versions": db.rows("SELECT * FROM asset_version ORDER BY asset_id, version_no;"),
             "credits": db.rows("""SELECT cr.*, p.display_name FROM credit cr
                             JOIN contributor p USING(contributor_id) ORDER BY cr.asset_id, cr.credit_order;"""),
+            "reviews": db.rows("""SELECT review_id, asset_id, contributor_id, decision
+                            FROM credit_review ORDER BY review_id;"""),
             "sources": db.rows("SELECT * FROM version_source ORDER BY asset_id, version_no, source_asset_id;"),
             "reports": {k: v[0] for k, v in REPORTS.items()}, "tables": TABLES}
 
@@ -188,7 +190,7 @@ def default_state():
     return base / "APECPressPool" / "course-v1"
 
 
-def launch(state, port, no_browser, check):
+def launch(state, port, no_browser, check, practice=False):
     handler = partial(Handler, directory=str(STATIC))
     try:
         server = ThreadingHTTPServer(("127.0.0.1",port), handler)
@@ -198,13 +200,18 @@ def launch(state, port, no_browser, check):
         db = LocalDatabase(state)
         server.database = db
         server.host_name = "127.0.0.1:" + str(server.server_port)
-        url = "http://" + server.host_name + "/"
+        url = "http://" + server.host_name + ("/?practice=1#sql" if practice else "/")
         try:
             db.start()
             if check:
                 result = db.run((ROOT / "sql" / "04_checks.sql").read_text(encoding="utf-8-sig"), admin=True)
-                print(next(line for line in result.splitlines() if "12 / 12 passed" in line))
-                print("Available assets:", len(catalog(db)["assets"]))
+                passed = next((line for line in result.splitlines() if "14 / 14 passed" in line), None)
+                if not passed:
+                    raise RuntimeError("Database checks did not all pass. See sql/04_checks.sql.")
+                print(passed)
+                records = catalog(db)
+                print("Available assets:", len(records["assets"]))
+                print("Credit reviews:", len(records["reviews"]))
                 print("Active Pacific News TV grants:", len(rights(db, {"outlet_id":"1", "use_category_id":"2"})["rows"]))
                 return
             print("MySQL is ready. Open " + url, flush=True)
@@ -228,7 +235,7 @@ if __name__ == "__main__":
     args=parser.parse_args()
     if args.practice or args.check:
         with tempfile.TemporaryDirectory(prefix="presspool-") as state:
-            launch(state,args.port,args.no_browser,args.check)
+            launch(state,args.port,args.no_browser,args.check,practice=args.practice)
     else:
         launch(args.state,args.port,args.no_browser,False)
 
