@@ -1,0 +1,8 @@
+table.result {font: 15px/1.45 "Segoe UI",Arial,sans-serif; border-collapse:collapse; min-width:100%; text-align:left; white-space:nowrap; color:#122339; font-variant-numeric:tabular-nums}
+.result th,.result td {padding:7px 16px; border-bottom:1px solid #dce3ec; text-align:left}
+.result th {background:#e8effa; color:#1d3c64; font-weight:650}
+.result tbody tr:nth-child(even){background:#f5f8fc}
+.result tbody tr:hover {background:#e7f3ff}
+.resultcaption{padding:11px 16px;display:flex;justify-content:space-between;align-items:center;gap:36px;background:#112848;color:#fff;white-space:nowrap;font:600 15px "Segoe UI",Arial,sans-serif}
+.resultcaption span {font:14px "Segoe UI",Arial,sans-serif;color:#e1edff}
+.resultbox{overflow:auto;background:white;max-width:100%}

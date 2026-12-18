@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Press Pool · APEC Media Desk</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="results.css"><link rel="stylesheet" href="app.css">
+<script defer src="results.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap top">
+  <a class="wordmark" href="#rights" aria-label="Press Pool home"><i class="stamp"></i>Press Pool</a>
+  <nav aria-label="Workspace"><a href="#rights">Rights desk</a><a href="#assets">Asset library</a><a href="#sql">SQL explorer</a></nav>
+  <span id="connection" class="connection">Connecting</span>
+  <button id="add" class="primary" disabled><b aria-hidden="true">＋</b> New grant</button>
+</div></header>
+<main class="wrap">
+  <div id="fatal" role="alert" hidden></div>
+  <section id="rights" hidden>
+    <div class="intro"><div><div class="eyebrow">APEC &nbsp;/&nbsp; HOST PRESS CENTRE</div>
+      <h1>Publication rights</h1></div>
+      <button class="link" id="reset">Reset filters</button>
+    </div>
+    <form id="filters" class="filters">
+      <label>Media outlet<select id="outlet" name="outlet_id"></select></label>
+      <label>Use category<select id="use" name="use_category_id"></select></label>
+      <label>Status<select id="status" name="status"><option value="active">Active</option><option value="scheduled">Scheduled</option><option value="expired">Expired</option><option value="all">All statuses</option></select></label>
+      <label>As of <small>UTC+8</small><input name="at" id="clock" type="datetime-local" value="2026-11-18T10:00" required></label>
+      <button class="primary" id="search"><i class="magnify"></i> Search</button>
+    </form>
+    <div id="notice" role="status" hidden></div>
+    <div class="resultsbar"><div class="line"><h2 id="count" aria-live="polite">Looking up grants…</h2><span class="muted" id="summary"></span></div>
+      <div class="line"><button class="link" id="viewSQL"><strong>&lt;/&gt;</strong> View SQL</button>
+      <div class="switch"><button type="button" id="grid" aria-label="Grid view" title="Grid view" aria-pressed="true"><i></i></button>
+      <button type="button" id="list" aria-label="Table view" title="Table view" aria-pressed="false"><i></i></button></div></div>
+    </div>
+    <div id="matches" class="cards"></div>
+  </section>
+  <section id="assets" hidden>
+    <div class="intro"><div><div class="eyebrow">APEC &nbsp;/&nbsp; HOST PRESS CENTRE</div><h1>Asset library</h1></div>
+    <div class="line tools"><label class="sr" for="keyword">Search title or event</label><input type="search" id="keyword" placeholder="Search title or event"><label class="sr" for="kind">Media type</label><select id="kind"><option value="">All media</option><option value="PHOTO">Photographs</option><option value="VIDEO">Video clips</option></select></div></div>
+    <div id="library" class="cards"></div>
+  </section>
+  <section id="sql" hidden>
+    <div class="intro"><div><div class="eyebrow">APEC &nbsp;/&nbsp; HOST PRESS CENTRE</div><h1>SQL explorer</h1></div></div>
+    <div class="explorer"><aside id="reports"></aside><div class="report-content"><h2 id="question"></h2>
+      <div class="resultbox" id="dataset"></div>
+      <div class="resultsbar"><h3>Executed SQL</h3><button class="secondary" id="rerun">Run again</button></div>
+      <pre id="statement"></pre></div></div>
+  </section>
+  <footer><span>APEC Press Pool &nbsp; / &nbsp; AI205</span><span>Course dataset · Simulated editorial imagery</span></footer>
+</main>
+<dialog id="formModal"><div class="dialoghead"><h2>New publication grant</h2><button class="close" aria-label="Close">×</button></div>
+  <form id="entry">
+    <div class="preview" id="preview"></div>
+    <div class="row pair"><label>Media asset<select id="assetPick" name="asset_id" required></select></label>
+    <label>Version<select id="versionPick" name="version_no" required></select></label></div>
+    <div class="row"><label>Media outlet<select id="outletPick" name="outlet_id" required></select></label>
+    <label>Use category<select id="usePick" name="use_category_id" required></select></label></div>
+    <div class="row"><label>Valid from<input name="valid_from" type="datetime-local" required value="2026-11-18T09:00"></label>
+    <label>Valid until<input name="valid_until" type="datetime-local" required value="2026-12-31T18:00"></label></div>
+    <p class="hint">Times use UTC+8. Permission ends at the exact expiry time.</p>
+    <p id="formError" role="alert" hidden></p>
+    <div class="actions"><button type="button" class="cancel secondary">Cancel</button>
+    <button class="primary" id="save">Save grant</button></div>
+  </form>
+</dialog>
+<dialog id="details"><div class="dialoghead"><h2>Asset details</h2><button class="close" aria-label="Close">×</button></div><div id="detailContent"></div></dialog>
+<dialog id="code"><div class="dialoghead"><h2>Executed SQL</h2><button class="close" aria-label="Close">×</button></div><pre id="liveSQL"></pre></dialog>
+</body></html>
