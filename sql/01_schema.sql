@@ -226,4 +226,24 @@ END$$
 CREATE TRIGGER IF NOT EXISTS lineage_keep_endpoints BEFORE UPDATE ON version_source
 FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Replace a source link by deleting and reinserting it'$$
 
+-- A file cannot be published before it exists. The version key is valid here
+-- because the foreign key rejects a grant for a version that does not exist.
+CREATE TRIGGER IF NOT EXISTS grant_after_file BEFORE INSERT ON publication_grant
+FOR EACH ROW
+BEGIN
+    IF NEW.valid_from < (SELECT created_at FROM asset_version
+                         WHERE asset_id = NEW.asset_id AND version_no = NEW.version_no) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A grant cannot start before its file version exists';
+    END IF;
+END$$
+
+CREATE TRIGGER IF NOT EXISTS grant_keep_after_file BEFORE UPDATE ON publication_grant
+FOR EACH ROW
+BEGIN
+    IF NEW.valid_from < (SELECT created_at FROM asset_version
+                         WHERE asset_id = NEW.asset_id AND version_no = NEW.version_no) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A grant cannot start before its file version exists';
+    END IF;
+END$$
+
 DELIMITER ;

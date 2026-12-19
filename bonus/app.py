@@ -167,6 +167,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self.respond({"error":"This version already has a grant for that outlet and use. Select a different combination."},409)
             elif error.number in (1216,1452,1264):
                 self.respond({"error":"The version, outlet or use is unavailable. Reload the lists and try again."},422)
+            elif error.number == 1644:
+                self.respond({"error":"A grant cannot start before its file version was created. Choose a later start time."},422)
             else:
                 print(error)
                 self.respond({"error":"MySQL could not complete this operation. Check the launch window."},500)
@@ -187,7 +189,7 @@ def default_state():
         base = Path.home() / "Library" / "Application Support"
     else:
         base = Path.home()
-    return base / "APECPressPool" / "course-v1"
+    return base / "APECPressPool" / "course-v2"
 
 
 def launch(state, port, no_browser, check, practice=False):
@@ -205,7 +207,7 @@ def launch(state, port, no_browser, check, practice=False):
             db.start()
             if check:
                 result = db.run((ROOT / "sql" / "04_checks.sql").read_text(encoding="utf-8-sig"), admin=True)
-                passed = next((line for line in result.splitlines() if "14 / 14 passed" in line), None)
+                passed = next((line for line in result.splitlines() if "15 / 15 passed" in line), None)
                 if not passed:
                     raise RuntimeError("Database checks did not all pass. See sql/04_checks.sql.")
                 print(passed)

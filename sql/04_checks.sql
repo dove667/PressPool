@@ -7,7 +7,7 @@ BEGIN
     DECLARE subtype_created, wrong_subtype, missing_subtype, bad_order,
             duplicate_grant, bad_window, bad_reference, backward_edge,
             moved_time, start_included, end_excluded, grant_inserted,
-            missing_credit, bad_decision INT DEFAULT 0;
+            missing_credit, bad_decision, grant_before_file INT DEFAULT 0;
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
@@ -82,6 +82,12 @@ BEGIN
         INSERT INTO publication_grant VALUES
             (4294967290, 3, 1, 1, '2026-11-18 10:00:00', '2026-11-18 11:00:00');
     END;
+    -- The file was created at 09:03, so a grant that starts at 08:00 is impossible.
+    BEGIN
+        DECLARE CONTINUE HANDLER FOR SQLSTATE '45000' SET grant_before_file = 1;
+        INSERT INTO publication_grant VALUES
+            (4294967290, 1, 2, 1, '2026-11-16 08:00:00', '2026-11-16 09:00:00');
+    END;
     ROLLBACK;
 
     IF EXISTS (SELECT 1 FROM media_asset WHERE asset_id = 4294967290) THEN
@@ -90,10 +96,10 @@ BEGIN
     IF NOT (subtype_created AND wrong_subtype AND missing_subtype AND bad_order
             AND duplicate_grant AND bad_window AND bad_reference AND backward_edge
             AND moved_time AND start_included AND end_excluded AND grant_inserted
-            AND missing_credit AND bad_decision) THEN
+            AND missing_credit AND bad_decision AND grant_before_file) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A press-pool integrity assertion failed';
     END IF;
-    SELECT '14 / 14 passed' AS integrity_tests, 'Rolled back' AS test_records;
+    SELECT '15 / 15 passed' AS integrity_tests, 'Rolled back' AS test_records;
 END$$
 DELIMITER ;
 CALL check_press_pool_v2();

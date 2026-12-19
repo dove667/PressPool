@@ -25,8 +25,8 @@ first MySQL startup.
 
 The launcher uses a separate loopback-only MySQL instance on a free port.
 It never needs the password to an existing MySQL service. The persistent
-data directory is %LOCALAPPDATA%\APECPressPool\course-v1 on Windows and
-~/Library/Application Support/APECPressPool/course-v1 on macOS. To use
+data directory is %LOCALAPPDATA%\APECPressPool\course-v2 on Windows and
+~/Library/Application Support/APECPressPool/course-v2 on macOS. To use
 another MySQL installation, set MYSQL_BIN to the folder holding mysqld and
 mysql. A manual installation check is available in this project folder with
 Start_Demo.bat --check on Windows or ./Start_Demo.sh --check on macOS.
@@ -78,7 +78,7 @@ sql/02_sample.sql    Transactional sample. Re-running keeps existing entries.
 sql/03_queries.sql   Eight business questions. Baseline row counts in order
                      are 6, 5, 3, 5, 7, 4, 1, 6.
 sql/04_checks.sql    Run in a fresh session with that same schema selected.
-                     Expect 14 / 14 passed, then the column dictionary.
+                     Expect 15 / 15 passed, then the column dictionary.
                      The integrity checks roll back the temporary rows.
 
 Project contents
@@ -111,13 +111,19 @@ Each review checks one credit through its (asset_id, contributor_id) key.
 A credit can have no reviews or several. Each review keeps its own decision.
 These decisions concern attribution. Publication rights are checked separately.
 
+Has version  ->  asset_version
+A file is one version of a work. Version numbers are local to the work, and
+the URI is derived from the asset, the version number and the file format
+(pool://assets/12/v2.mp4). A version has no identifier of its own.
+
 Derives from  ->  version_source
 The original portrait A1 V1 has no earlier file. A1 V2 has one source.
 The edited video A12 V2 has two direct sources. Q5 follows all earlier files.
 
 Permits use  ->  publication_grant
 Q7 checks the version, outlet and use category together at the demo time.
-Its final column changes only when the complete active grant exists.
+Its final column changes only when the complete active grant exists. A grant
+cannot start before its file version was created; the insert is rejected.
 
 Before submission, enter each team member's real name, student ID and work
 on the final page of the PDF, then save the completed copy.
