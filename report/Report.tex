@@ -126,7 +126,7 @@ At a summit a small team of photographers and camera operators covers the events
 
 Tracking such decisions in spreadsheets invites two errors: assuming that a permission carries over to another version or outlet, and attributing a byline to the wrong person. The first is a copyright problem, the second a credibility problem. A database with explicit keys and constraints makes both errors impossible to record.
 
-The project delivers an entity--relationship model, a normalized relational schema implemented in MySQL, a sample dataset, eight analytical queries, a verification procedure and a web application. The modelling requirements of the course are met as follows: the model has nine entity types; Contributor and Media Asset are related many-to-many through the associative entity Credit, and Asset Version is related to itself many-to-many through Derives from; Asset Version is identifier-dependent, because its version number is a partial key and its URI is derived from the key; Photograph and Video Clip inherit their identifier from Media Asset through IS-A; and Permits use is a ternary relationship. The scope is one conference. The database stores metadata and permissions, not the media files; it keeps one time window per combination and no renewal history; credit reviews concern attribution only.
+The project delivers an entity--relationship model, a normalized relational schema implemented in MySQL, a sample dataset, eight analytical queries, a verification procedure and a web application. The modelling requirements of the course are met as follows: the model has nine entity types; Contributor and Media Asset are related many-to-many through the associative entity Credit, and Asset Version is related to itself many-to-many through Derives from; Asset Version is identifier-dependent because VersionNo is a partial key, and it has no separate identifier of its own; Photograph and Video Clip inherit their identifier from Media Asset through IS-A; and Permits use is a ternary relationship. The scope is one conference. The database stores metadata and permissions, not the media files; it keeps one time window per combination and no renewal history; credit reviews concern attribution only.
 
 \section{Requirements}
 
@@ -173,7 +173,7 @@ Four roles work with the database (Table~\ref{tab:roles}). The roles describe th
 \item[\textbf{BR2}] Every work is either a photograph or a video clip, and its type cannot change.
 \item[\textbf{BR3}] A contributor is credited at most once on a work; the byline position is unique within the work.
 \item[\textbf{BR4}] Each review refers to one existing credit; a credit may have no review or several.
-\item[\textbf{BR5}] Version numbers are local to a work; each version has one file, whose URI is derived from the work, the version number and the file format.
+\item[\textbf{BR5}] Version numbers are local to a work; each version has one file identified by its work and local version number; no separate file path or format is stored.
 \item[\textbf{BR6}] Every source of a derived version is older than that version; a source link cannot be altered.
 \item[\textbf{BR7}] A grant covers one version, one outlet and one use for one interval; at most one grant exists per combination.
 \item[\textbf{BR8}] A grant is active at time $t$ if and only if $\textit{valid\_from} \leq t < \textit{valid\_until}$.
@@ -208,7 +208,7 @@ Entity & Attributes & Identifier and remarks\\
 \rel{Contributor} & ContributorID, DisplayName & ContributorID\\
 \rel{Credit} & AssetID, ContributorID, PrincipalRole, CreditOrder & (AssetID, ContributorID); associative entity\\
 \rel{Credit Review} & ReviewID, AssetID, ContributorID, Decision & ReviewID; refers to the credit it checks\\
-\rel{Asset Version} & AssetID, VersionNo, FileFormat, FileURI (derived), CreatedAt & (AssetID, VersionNo); VersionNo is a partial key\\
+\rel{Asset Version} & AssetID, VersionNo, CreatedAt & (AssetID, VersionNo); VersionNo is a partial key\\
 \rel{Media Outlet} & OutletID, OutletName & OutletID\\
 \rel{Use Category} & UseCategoryID, CategoryName & UseCategoryID\\
 \bottomrule
@@ -280,8 +280,6 @@ Permits use & 3 & Asset Version, Media Outlet and Use Category: zero or many at 
 \attr{a2}{12.23}{12.2}{Title}
 \attr{a3}{13.99}{12.2}{CapturedAt}
 \attr{v1}{17.3}{12.2}{VersionNo}
-\attr{v2}{19.2}{12.2}{FileFormat}
-\dattr{v3}{20.95}{12.2}{FileURI}
 \attr{v4}{22.65}{12.2}{CreatedAt}
 \draw[dashed] ([yshift=-1.5pt]v1.south west) -- ([yshift=-1.5pt]v1.south east);
 \attr{r1}{4.9}{5.6}{\underline{ReviewID}}
@@ -303,7 +301,7 @@ Permits use & 3 & Asset Version, Media Outlet and Use Category: zero or many at 
 \foreach \n in {c1S,c2S} \draw (\n) -- (contrib);
 \foreach \n in {cr1S,cr2S} \draw (\n) -- (credit);
 \foreach \n in {a1S,a2S,a3S} \draw (\n) -- (asset);
-\foreach \n in {v1S,v2S,v3S,v4S} \draw (\n) -- (version);
+\foreach \n in {v1S,v4S} \draw (\n) -- (version);
 \draw (r1E) -- (review); \draw (r2W) -- (review);
 \draw (p1E) -- (permits); \draw (p2W) -- (permits);
 \foreach \n in {e1N,e2N,e3N} \draw (\n) -- (event);
@@ -351,7 +349,7 @@ Permits use & 3 & Asset Version, Media Outlet and Use Category: zero or many at 
 \cfzm{20.9,9.575}{90}
 \end{tikzpicture}%
 }
-\caption{The extended entity--relationship model. Underlined attributes are identifiers, a dashed underline marks the partial key, and a dashed ellipse marks a derived attribute. A circle means zero, a bar means one and a crow's foot means many. The editable source is \texttt{APEC\_Press\_Pool.drawio}.}
+\caption{The extended entity--relationship model. Underlined attributes are identifiers and a dashed underline marks the partial key. A circle means zero, a bar means one and a crow's foot means many.}
 \label{fig:er}
 \end{figure*}
 
@@ -378,7 +376,7 @@ Entity types become relations whose primary key is the identifier. One-to-many r
 \rel{Video\_Clip} & (\underline{asset\_id^*},\ capture\_frame\_rate,\ original\_duration\_seconds)\\
 \rel{Credit} & (\underline{asset\_id^*,\ contributor\_id^*},\ principal\_role,\ credit\_order)\\
 \rel{Credit\_Review} & (\underline{review\_id},\ asset\_id^*,\ contributor\_id^*,\ decision)\\
-\rel{Asset\_Version} & (\underline{asset\_id^*,\ version\_no},\ file\_format,\ file\_uri\ \text{(derived)},\ created\_at)\\
+\rel{Asset\_Version} & (\underline{asset\_id^*,\ version\_no},\ created\_at)\\
 \rel{Version\_Source} & (\underline{asset\_id^*,\ version\_no^*,\ source\_asset\_id^*,\ source\_version\_no^*})\\
 \rel{Media\_Outlet} & (\underline{outlet\_id},\ outlet\_name)\\
 \rel{Use\_Category} & (\underline{use\_category\_id},\ category\_name)\\
@@ -441,7 +439,7 @@ Determinant & Determines\\
 Determinant & Determines\\
 \midrule
 \texttt{review\_id} & \texttt{asset\_id}, \texttt{contributor\_id}, \texttt{decision}\\
-\texttt{asset\_id}, \texttt{version\_no} & \texttt{file\_format}, \texttt{file\_uri}, \texttt{created\_at}\\
+\texttt{asset\_id}, \texttt{version\_no} & \texttt{created\_at}\\
 \texttt{outlet\_id} / \texttt{use\_category\_id} & \texttt{outlet\_name} / \texttt{category\_name}\\
 \texttt{asset\_id}, \texttt{version\_no}, \texttt{outlet\_id}, \texttt{use\_category\_id} & \texttt{valid\_from}, \texttt{valid\_until}\\
 \bottomrule
@@ -451,7 +449,7 @@ Determinant & Determines\\
 
 \textbf{First normal form.} Every attribute is atomic. A version with three sources has three rows in Version Source, and a credit reviewed twice has two rows in Credit Review; there are no repeating groups.
 
-\textbf{Second normal form.} Consider a flat export in which each grant is one row that also repeats the creation time of the file, the event title and the outlet name. The key of a grant is (\texttt{asset\_id}, \texttt{version\_no}, \texttt{outlet\_id}, \texttt{use\_category\_id}), and (\texttt{asset\_id}, \texttt{version\_no}) determines \texttt{created\_at} even when the outlet and the use change: a non-key attribute that depends on part of the key. Moving the file attributes into Asset Version removes this partial dependency, and the grant keeps only the two dates, which depend on the whole key. The outlet name is a second example, since \texttt{outlet\_id} alone determines it. The file URI is not used as an example: it is derived from the version key and the file format, so (\texttt{file\_uri}, \texttt{outlet\_id}, \texttt{use\_category\_id}) is also a candidate key of the flat export, which makes \texttt{file\_uri} a key attribute.
+\textbf{Second normal form.} Consider a flat export in which each grant is one row that also repeats the creation time of the file, the event title and the outlet name. The key of a grant is (\texttt{asset\_id}, \texttt{version\_no}, \texttt{outlet\_id}, \texttt{use\_category\_id}), and (\texttt{asset\_id}, \texttt{version\_no}) determines \texttt{created\_at} even when the outlet and the use change: a non-key attribute that depends on part of the key. Moving the file attributes into Asset Version removes this partial dependency, and the grant keeps only the two dates, which depend on the whole key. The outlet name is a second example, since \texttt{outlet\_id} alone determines it.
 
 \textbf{Third normal form.} In the flat export, \texttt{asset\_id} determines \texttt{event\_id}, which determines \texttt{event\_title}. Storing the title in Media Asset would be a transitive dependency, and the title would be repeated for every work of the event. The title is therefore stored once in Press Event, and contributor, outlet and category names are treated the same way. Credit Review is a further example: in a flat table of credits and reviews the key is \texttt{review\_id}, but (\texttt{asset\_id}, \texttt{contributor\_id}) determines the role and the byline position.
 
@@ -461,9 +459,9 @@ Determinant & Determines\\
 
 \subsection{Design decisions}
 
-Identifiers are business identifiers supplied by the caller, for example the asset and version numbers; the only surrogate key is \texttt{review\_id}, because reviews have no natural identifier. Validity intervals are half-open: a grant from 09:00 until 18:00 covers 09:00 and 17:59:59 and has expired at 18:00, so consecutive grants cannot overlap at the boundary. All timestamps are \texttt{DATETIME} values in the host city's time zone (UTC+08:00); \texttt{TIMESTAMP} was avoided because it converts values on storage. The asset type, the file format and the review decision are \texttt{ENUM} columns repeated in check constraints.
+Identifiers are business identifiers supplied by the caller, for example the asset and version numbers; the only surrogate key is \texttt{review\_id}, because reviews have no natural identifier. Validity intervals are half-open: a grant from 09:00 until 18:00 covers 09:00 and 17:59:59 and has expired at 18:00, so consecutive grants cannot overlap at the boundary. All timestamps are \texttt{DATETIME} values in the host city's time zone (UTC+08:00); \texttt{TIMESTAMP} was avoided because it converts values on storage. The asset type and the review decision are \texttt{ENUM} columns repeated in check constraints.
 
-\textbf{Derived file URI.} The URI of a version is derived from its key and its format, \texttt{pool://assets/\allowbreak\{asset\_id\}/\allowbreak v\{version\_no\}.\allowbreak\{file\_format\}}, and stored as a generated column. A version therefore has no identifier of its own: it is identified by its work together with a version number that is local to the work.
+\textbf{Version identity.} A version has no identifier of its own: it is identified by its work together with a version number that is local to the work. The original and cropped files are two versions of the same asset. Their media kind is determined by the parent media asset and its subtype, so no separate file path or format is stored.
 
 \section{Physical design}
 
@@ -473,7 +471,7 @@ The schema is implemented on MySQL Server 8.0.29 or later and was tested on 8.0.
 
 \begin{table*}[t]
 \centering
-\caption{Data dictionary. ``None'' means that the column has no explicit \texttt{DEFAULT} clause; \textit{generated} marks a stored generated column. Identifiers are supplied by the caller or inherited from a parent row; \texttt{NULL} denotes metadata that has not arrived yet.}
+\caption{Data dictionary. ``None'' means that the column has no explicit \texttt{DEFAULT} clause. Identifiers are supplied by the caller or inherited from a parent row; \texttt{NULL} denotes metadata that has not arrived yet.}
 \label{tab:dict}
 \scriptsize
 \begin{tabular}{@{}lllccl@{}}
@@ -512,8 +510,6 @@ Relation & Column & Type & Nullable & Default\\
 \midrule
 \texttt{asset\_version} & \texttt{asset\_id} & \texttt{INT UNSIGNED} & No & \texttt{None}\\
  & \texttt{version\_no} & \texttt{SMALLINT UNSIGNED} & No & \texttt{None}\\
- & \texttt{file\_format} & \texttt{ENUM('jpg','mp4')} & No & \texttt{None}\\
- & \texttt{file\_uri} & \texttt{VARCHAR(255)} & No & \textit{generated}\\
  & \texttt{created\_at} & \texttt{DATETIME} & No & \texttt{None}\\
 \midrule
 \texttt{version\_source} & \texttt{asset\_id} & \texttt{INT UNSIGNED} & No & \texttt{None}\\
@@ -572,7 +568,6 @@ Constraint & Rule\\
 \texttt{ck\_credit\_order} & \texttt{credit\_order > 0}\\
 \texttt{ck\_credit\_role} & \texttt{CHAR\_LENGTH(TRIM(principal\_role)) > 0}\\
 \texttt{ck\_version\_no} & \texttt{version\_no > 0}\\
-\texttt{ck\_version\_format} & \texttt{file\_format IN ('jpg','mp4')}\\
 \texttt{ck\_outlet\_name} & \texttt{CHAR\_LENGTH(TRIM(outlet\_name)) > 0}\\
 \texttt{ck\_use\_name} & \texttt{CHAR\_LENGTH(TRIM(category\_name)) > 0}\\
 \texttt{ck\_grant\_window} & \texttt{valid\_from < valid\_until}\\

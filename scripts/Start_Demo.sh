@@ -6,7 +6,7 @@ fail() {
   exit 1
 }
 
-cd "$(dirname "$0")" || {
+cd "$(dirname "$0")/.." || {
   echo "Cannot open the project folder. Extract the entire ZIP to a local folder."
   fail
 }

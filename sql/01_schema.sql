@@ -75,19 +75,15 @@ CREATE TABLE IF NOT EXISTS credit_review (
     CONSTRAINT ck_review_decision CHECK (decision IN ('Approved','Needs revision','Rejected'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- A file is one version of a work. Its URI is derived from the version key and
--- the file format, so a version has no identifier of its own.
+-- A version is one file of a work. Version numbers are local to the work;
+-- no separate identifier, path, or file format is stored.
 CREATE TABLE IF NOT EXISTS asset_version (
     asset_id    INT UNSIGNED NOT NULL,
     version_no  SMALLINT UNSIGNED NOT NULL,
-    file_format ENUM('jpg','mp4') NOT NULL,
-    file_uri    VARCHAR(255) COLLATE utf8mb4_bin
-                GENERATED ALWAYS AS (CONCAT('pool://assets/', asset_id, '/v', version_no, '.', file_format)) STORED NOT NULL,
     created_at  DATETIME NOT NULL,
     PRIMARY KEY (asset_id, version_no),
     CONSTRAINT fk_version_asset FOREIGN KEY (asset_id) REFERENCES media_asset(asset_id),
-    CONSTRAINT ck_version_no CHECK (version_no > 0),
-    CONSTRAINT ck_version_format CHECK (file_format IN ('jpg','mp4'))
+    CONSTRAINT ck_version_no CHECK (version_no > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- An edge points from a derivative to one direct source. Both endpoints are

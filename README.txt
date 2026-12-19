@@ -15,7 +15,7 @@ macOS     Practice.sh       Start here. Fresh data, Q7 and Chinese rehearsal tip
           Start_Demo.sh     Keeps the data across runs on this macOS account.
 
 On Windows, double-click one launcher. On macOS, run one launcher in a terminal
-opened in this folder: ./Practice.sh or ./Start_Demo.sh. Wait for the browser
+opened in this folder: ./scripts/Practice.sh or ./scripts/Start_Demo.sh. Wait for the browser
 to open, keeping the console open. If the browser does not appear, open the
 local URL printed there. Press Ctrl+C in the console to stop the web app and
 its MySQL process. If Windows asks whether to terminate the batch job, type Y
@@ -29,13 +29,13 @@ data directory is %LOCALAPPDATA%\APECPressPool\course-v2 on Windows and
 ~/Library/Application Support/APECPressPool/course-v2 on macOS. To use
 another MySQL installation, set MYSQL_BIN to the folder holding mysqld and
 mysql. A manual installation check is available in this project folder with
-Start_Demo.bat --check on Windows or ./Start_Demo.sh --check on macOS.
+Start_Demo.bat --check on Windows or ./scripts/Start_Demo.sh --check on macOS.
 On macOS the launcher also looks for Python and MySQL in the standard
 Homebrew and installer folders.
 
 Live demo on slide 9 (2 min 10 s)
 ---------------------------------
-Launch Practice.bat or Practice.sh BEFORE the talk. Q7 runs automatically. Follow the blue
+Launch scripts/Practice.bat or scripts/Practice.sh BEFORE the talk. Q7 runs automatically. Follow the blue
 strip while rehearsing. Collapse it at the top for an English presentation.
 The Guide button brings it back. The local site needs its running console.
 
@@ -51,7 +51,7 @@ The Guide button brings it back. The local site needs its running console.
 
 To repeat from scratch, stop the practice console with Ctrl+C, then open
 Practice.bat or Practice.sh again. Refresh and Reset filters do not remove
-saved grants. Start_Demo.bat opens Rights desk without the guide and retains
+saved grants. scripts/Start_Demo.bat opens Rights desk without the guide and retains
 edits.
 
 For questions after the talk, View SQL and View INSERT show the queries.
@@ -112,9 +112,9 @@ A credit can have no reviews or several. Each review keeps its own decision.
 These decisions concern attribution. Publication rights are checked separately.
 
 Has version  ->  asset_version
-A file is one version of a work. Version numbers are local to the work, and
-the URI is derived from the asset, the version number and the file format
-(pool://assets/12/v2.mp4). A version has no identifier of its own.
+A file is one version of a work. Version numbers are local to the work, so
+the version key is the pair (asset_id, version_no). No separate file path or
+file format is stored.
 
 Derives from  ->  version_source
 The original portrait A1 V1 has no earlier file. A1 V2 has one source.
