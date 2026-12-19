@@ -46,9 +46,9 @@ BEGIN
         INSERT INTO credit_review VALUES (4294967291, 4294967290, 1, 'Pending');
     END;
 
-    INSERT INTO asset_version VALUES
-        (4294967290, 1, 'pool://test/original.jpg', '2026-11-16 09:03:00'),
-        (4294967290, 2, 'pool://test/edit.jpg', '2026-11-16 09:06:00');
+    INSERT INTO asset_version (asset_id, version_no, file_format, created_at) VALUES
+        (4294967290, 1, 'jpg', '2026-11-16 09:03:00'),
+        (4294967290, 2, 'jpg', '2026-11-16 09:06:00');
     INSERT INTO version_source VALUES (4294967290, 2, 4294967290, 1);
     BEGIN
         DECLARE CONTINUE HANDLER FOR SQLSTATE '45000' SET backward_edge = 1;
