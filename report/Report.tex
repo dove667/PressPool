@@ -1,6 +1,5 @@
 \documentclass[10pt,twocolumn,a4paper]{article}
 
-\usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage[margin=1.8cm]{geometry}
@@ -117,16 +116,16 @@
 
 \begin{abstract}
 \noindent
-The host press centre of a conference shares photographs and video with newsrooms through a press pool. It must record who made each work, how each file was derived from earlier files, whether a person's credit on a work has been reviewed, and which outlet may use which file version, for which purpose and during which period. This report presents the design, implementation and verification of a relational database for these tasks. The conceptual model has nine entity types and one associative entity and maps to twelve relations in third normal form. A publication permission is modelled as a ternary relationship identified by the composite key of a version, an outlet and a use category, so that a permission cannot be inferred from pairwise matches. The schema is implemented in MySQL 8.0 with declarative constraints, two indexes and twelve triggers; a transactional procedure loads 124 sample rows; eight queries answer the questions of the four user roles; a web application provides the query and data-entry interfaces. All fifteen integrity assertions pass.
+The host press centre of a conference shares photographs and video with newsrooms through a press pool. It must record who made each work, how each file was derived from earlier files, whether a person's credit on a work has been reviewed, and which outlet may use which file version, for which purpose and during which period. This report presents the design, implementation and verification of a relational database for these tasks. The conceptual model has nine entity types and one associative entity and maps to twelve relations in third normal form. A publication permission is modelled as a ternary relationship identified by the composite key of a version, an outlet and a use category, so that a permission cannot be inferred from pairwise matches. The schema is implemented in MySQL 8.0 with declarative constraints, two explicit indexes and thirteen triggers. A stored procedure loads 124 sample rows in one transaction. Eight queries support the four user roles. A web application lets users search and record grants. All fifteen integrity assertions pass.
 \end{abstract}
 
 \section{Introduction}
 
 At a summit a small team of photographers and camera operators covers the events for many newsrooms. The host press centre collects their files in a press pool, and each newsroom then decides whether it may publish a particular file. A permission is not a property of a photograph in general but of one exact file: the same work may exist as a camera original and as a cropped version, and an outlet may be allowed to broadcast the crop while being allowed to publish the original only on its website. The question that motivates the project is therefore: Pacific News may publish the original group portrait on its website and may broadcast a cropped version; may it broadcast the original? The answer is no, unless a grant for exactly that version, outlet and use exists.
 
-Tracking such decisions in spreadsheets invites two errors: assuming that a permission carries over to another version or outlet, and attributing a byline to the wrong person. The first is a copyright problem, the second a credibility problem. A database with explicit keys and constraints makes both errors impossible to record.
+Tracking such decisions in spreadsheets invites two errors: assuming that a permission carries over to another version or outlet, and attributing a byline to the wrong person. The first is a copyright problem, the second a credibility problem. The database ties each grant to an exact version, outlet and use. Editors can review each credit and flag errors.
 
-The project delivers an entity--relationship model, a normalized relational schema implemented in MySQL, a sample dataset, eight analytical queries, a verification procedure and a web application. The modelling requirements of the course are met as follows: the model has nine entity types; Contributor and Media Asset are related many-to-many through the associative entity Credit, and Asset Version is related to itself many-to-many through Derives from; Asset Version is identifier-dependent because VersionNo is a partial key, and it has no separate identifier of its own; Photograph and Video Clip inherit their identifier from Media Asset through IS-A; and Permits use is a ternary relationship. The scope is one conference. The database stores metadata and permissions, not the media files; it keeps one time window per combination and no renewal history; credit reviews concern attribution only.
+The project delivers an entity--relationship model, a normalized relational schema implemented in MySQL, a sample dataset, eight analytical queries, a verification procedure and a web application. The modelling requirements of the course are met as follows: the model has nine entity types plus Credit as an associative entity; Contributor and Media Asset are related many-to-many through the associative entity Credit, and Asset Version is related to itself many-to-many through Derives from; Asset Version is identifier-dependent because VersionNo is a partial key, and it has no separate identifier of its own; Photograph and Video Clip inherit their identifier from Media Asset through IS-A; and Permits use is a ternary relationship. The scope is one conference. The database stores metadata and permissions, not the media files; it keeps one time window per combination and no renewal history; credit reviews concern attribution only.
 
 \section{Requirements}
 
@@ -233,7 +232,7 @@ IS-A & --- & Media Asset is specialised into Photograph and Video Clip. The spec
 Has version & 2 & Media Asset: exactly one --- Asset Version: zero or many. Identifying relationship: the key of a version includes the key of its work.\\
 Receives & 2 & Contributor: exactly one --- Credit: zero or many.\\
 Is for & 2 & Credit: zero or many --- Media Asset: exactly one. Together with Receives this implements the many-to-many relationship between Contributor and Media Asset; PrincipalRole and CreditOrder are attributes of Credit.\\
-Checks & 2 & Credit Review: exactly one --- Credit: zero or many. A review checks one credit; a credit may be reviewed several times.\\
+Checks & 2 & Credit: exactly one --- Credit Review: zero or many. Each review checks one credit. A credit may have no reviews or several.\\
 Derives from & 2 & Asset Version: zero or many --- Asset Version: zero or many, in the roles \emph{source version} and \emph{derived version}. A recursive many-to-many relationship.\\
 Permits use & 3 & Asset Version, Media Outlet and Use Category: zero or many at each end. Fixing any two ends leaves zero or more matches for the third. ValidFrom and ValidUntil are attributes of the relationship.\\
 \bottomrule
@@ -338,8 +337,8 @@ Permits use & 3 & Asset Version, Media Outlet and Use Category: zero or many at 
 \cfoo{asset.west}{0}
 \cfoo{asset.east}{180}
 \cfzm{version.west}{0}
-\cfzm{credit.south}{90}
-\cfoo{review.north}{270}
+\cfoo{credit.south}{90}
+\cfzm{review.north}{270}
 \cfoo{event.north}{270}
 \cfzm{12.2,9.575}{90}
 \cfzm{20.2,9.575}{90}
@@ -385,31 +384,33 @@ Entity types become relations whose primary key is the identifier. One-to-many r
 \end{align*}
 \end{table*}
 
-Three relations have an additional candidate key: Credit has (\texttt{asset\_id}, \texttt{credit\_order}), and Media Outlet and Use Category have their names.
+Table~\ref{tab:schema} lists all twelve relations. Three have an additional candidate key: Credit has (\texttt{asset\_id}, \texttt{credit\_order}), and Media Outlet and Use Category have their names.
 
 \subsection{Referential integrity}
 
+Table~\ref{tab:ri} lists all twelve foreign keys. Each source link references two existing versions, one for the derived file and one for its source.
+
 \begin{table*}[t]
 \centering
-\caption{Foreign keys, written as referenced relation (referenced key). Photograph and Video Clip use \texttt{ON DELETE CASCADE}; all other foreign keys use the InnoDB default.}
+\caption{Foreign keys. Deleting a media asset cascades to its subtype. All other foreign keys use the InnoDB default.}
 \label{tab:ri}
 \scriptsize
-\begin{tabular}{@{}p{0.2\textwidth}p{0.5\textwidth}@{}}
+\begin{tabular}{@{}lll@{}}
 \toprule
-Child relation & Referenced relation (key)\\
+Child relation & Foreign key columns & Referenced relation and key\\
 \midrule
-\texttt{media\_asset} & \texttt{press\_event(\texttt{event\_id})}\\
-\texttt{photograph} & \texttt{media\_asset(\texttt{asset\_id})}\\
-\texttt{video\_clip} & \texttt{media\_asset(\texttt{asset\_id})}\\
-\texttt{credit} & \texttt{media\_asset(\texttt{asset\_id})}\\
- & \texttt{contributor(\texttt{contributor\_id})}\\
-\texttt{credit\_review} & \texttt{credit(\texttt{asset\_id}, \texttt{contributor\_id})}\\
-\texttt{asset\_version} & \texttt{media\_asset(\texttt{asset\_id})}\\
-\texttt{version\_source} & \texttt{asset\_version(\texttt{asset\_id}, \texttt{version\_no})}\\
- & \texttt{asset\_version(\texttt{source\_asset\_id}, \texttt{source\_version\_no})}\\
-\texttt{publication\_grant} & \texttt{asset\_version(\texttt{asset\_id}, \texttt{version\_no})}\\
- & \texttt{media\_outlet(\texttt{outlet\_id})}\\
- & \texttt{use\_category(\texttt{use\_category\_id})}\\
+\texttt{media\_asset} & \texttt{event\_id} & \texttt{press\_event(event\_id)}\\
+\texttt{photograph} & \texttt{asset\_id} & \texttt{media\_asset(asset\_id)}\\
+\texttt{video\_clip} & \texttt{asset\_id} & \texttt{media\_asset(asset\_id)}\\
+\texttt{credit} & \texttt{asset\_id} & \texttt{media\_asset(asset\_id)}\\
+ & \texttt{contributor\_id} & \texttt{contributor(contributor\_id)}\\
+\texttt{credit\_review} & \texttt{asset\_id, contributor\_id} & \texttt{credit(asset\_id, contributor\_id)}\\
+\texttt{asset\_version} & \texttt{asset\_id} & \texttt{media\_asset(asset\_id)}\\
+\texttt{version\_source} & \texttt{asset\_id, version\_no} & \texttt{asset\_version(asset\_id, version\_no)}\\
+ & \texttt{source\_asset\_id, source\_version\_no} & \texttt{asset\_version(asset\_id, version\_no)}\\
+\texttt{publication\_grant} & \texttt{asset\_id, version\_no} & \texttt{asset\_version(asset\_id, version\_no)}\\
+ & \texttt{outlet\_id} & \texttt{media\_outlet(outlet\_id)}\\
+ & \texttt{use\_category\_id} & \texttt{use\_category(use\_category\_id)}\\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -447,6 +448,8 @@ Determinant & Determines\\
 \end{minipage}
 \end{table*}
 
+Table~\ref{tab:fd} summarizes the main functional dependencies used in the decomposition.
+
 \textbf{First normal form.} Every attribute is atomic. A version with three sources has three rows in Version Source, and a credit reviewed twice has two rows in Credit Review; there are no repeating groups.
 
 \textbf{Second normal form.} Consider a flat export in which each grant is one row that also repeats the creation time of the file, the event title and the outlet name. The key of a grant is (\texttt{asset\_id}, \texttt{version\_no}, \texttt{outlet\_id}, \texttt{use\_category\_id}), and (\texttt{asset\_id}, \texttt{version\_no}) determines \texttt{created\_at} even when the outlet and the use change: a non-key attribute that depends on part of the key. Moving the file attributes into Asset Version removes this partial dependency, and the grant keeps only the two dates, which depend on the whole key. The outlet name is a second example, since \texttt{outlet\_id} alone determines it.
@@ -459,9 +462,9 @@ Determinant & Determines\\
 
 \subsection{Design decisions}
 
-Identifiers are business identifiers supplied by the caller, for example the asset and version numbers; the only surrogate key is \texttt{review\_id}, because reviews have no natural identifier. Validity intervals are half-open: a grant from 09:00 until 18:00 covers 09:00 and 17:59:59 and has expired at 18:00, so consecutive grants cannot overlap at the boundary. All timestamps are \texttt{DATETIME} values in the host city's time zone (UTC+08:00); \texttt{TIMESTAMP} was avoided because it converts values on storage. The asset type and the review decision are \texttt{ENUM} columns repeated in check constraints.
+The caller supplies all identifiers. A separate \texttt{review\_id} distinguishes repeated reviews of one credit. Grant intervals are half-open. A grant from 09:00 to 18:00 covers 09:00 and expires at 18:00. All times use \texttt{DATETIME} in the host city (UTC+08:00).
 
-\textbf{Version identity.} A version has no identifier of its own: it is identified by its work together with a version number that is local to the work. The original and cropped files are two versions of the same asset. Their media kind is determined by the parent media asset and its subtype, so no separate file path or format is stored.
+\textbf{Version identity.} A version number is local to its work. The original and cropped portraits share an asset identifier but have different version numbers. Both inherit their media type from the same asset.
 
 \section{Physical design}
 
@@ -537,7 +540,7 @@ Table~\ref{tab:dict} lists every column. Text columns that must contain characte
 
 \subsection{Constraints}
 
-The schema declares twelve primary keys, three unique constraints, twelve foreign keys and sixteen check constraints (Table~\ref{tab:checks}). The unique constraints cover the byline position (\texttt{asset\_id}, \texttt{credit\_order}), the outlet name and the category name.
+The schema declares twelve primary keys, three unique constraints, twelve foreign keys and fifteen check constraints (Table~\ref{tab:checks}). The unique constraints cover the byline position (\texttt{asset\_id}, \texttt{credit\_order}), the outlet name and the category name.
 
 \begin{table*}[t]
 \centering
@@ -595,11 +598,11 @@ CREATE TABLE IF NOT EXISTS publication_grant (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 \end{lstlisting}
 
-Listing~\ref{lst:grant} shows the grant table. Its primary key is the complete identity of a permission, so a second window for the same version, outlet and use is rejected by the database itself.
+Listing~\ref{lst:grant} shows how the composite key prevents a second grant for the same version, outlet and use.
 
 \subsection{Triggers}
 
-Keys and check constraints examine one row. Three invariants depend on rows in other tables and are enforced with twelve triggers (Table~\ref{tab:triggers}). The lineage trigger reads both endpoint rows with a shared lock, so two concurrent inserts cannot both pass the test; because every edge points strictly backwards in time, a cycle would require a version to precede itself. A grant is rejected when it starts before its file version was created.
+Thirteen triggers enforce subtype, lineage and grant rules (Table~\ref{tab:triggers}). The lineage trigger reads both versions under shared locks and requires the source to be strictly older. Creation times are immutable, so following source links always leads back in time and can never form a cycle. A grant cannot start before its file exists.
 
 \begin{table*}[t]
 \centering
@@ -773,7 +776,7 @@ Tables~\ref{tab:events} to~\ref{tab:grants} show the central tables; the remaini
 
 \subsection{Design of the dataset}
 
-The dataset is built around the demonstration time, 18 November 2026 at 10:00 (UTC+08:00). Several rows exist to test a boundary or a counterexample (Table~\ref{tab:dataset}).
+Table~\ref{tab:dataset} highlights boundary cases and counterexamples for 18 November 2026 at 10:00 (UTC+08:00).
 
 \begin{table*}[t]
 \centering
@@ -787,9 +790,9 @@ Data & What it tests\\
 The farewell breakfast has no work. & The outer join of Query 2 must keep the event.\\
 Noah Lim has no credit. & Query 6 must include a contributor without work in the average.\\
 Two credits were reviewed twice. & A credit can keep several decisions.\\
-The grant for asset 8 starts exactly at 10:00; the grant for asset 3 ends exactly at 10:00. & Both ends of the half-open interval in Query 3.\\
-Asset 11 has a focal length of exactly 70 mm; asset 8 lasts 154.121 seconds. & The thresholds of Query 8.\\
-The grants (1,1,1,1), (1,1,2,2) and (1,2,1,2) exist; (1,1,1,2) does not. & The pairwise counterexample of Query 7, and the row inserted during the demonstration.\\
+At 10:00, asset 8 V2 becomes eligible for Pacific News. & Q3 includes the start. Checks 10 and 11 test both boundaries.\\
+Asset 11 uses 70 mm. Asset 8 lasts 154.121 seconds. & Q8 includes both works in the technical shortlist.\\
+Grants (1,1,1,1), (1,1,2,2) and (1,2,1,2) exist. & Q7 finds all three pairs but no grant for (1,1,1,2).\\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -817,7 +820,7 @@ Q8 & Which works meet the technical brief? & Disjunction across subtypes & 6\\
 \end{tabular}
 \end{table*}
 
-Together the queries cover multi-table joins, grouping and aggregation, subqueries and the logical combination of conditions (Table~\ref{tab:queries}). Queries that depend on time use 18 November 2026 at 10:00. The listings repeat the statements of \texttt{sql/03\_queries.sql}, with line breaks adjusted to the column width.
+Table~\ref{tab:queries} lists the eight queries in \texttt{sql/03\_queries.sql}. They combine joins, grouping, aggregation, subqueries and logical conditions. Time-sensitive queries use 10:00 on 18 November 2026.
 
 \subsection{Q1: Byline of the welcome reception}
 
@@ -854,7 +857,7 @@ ORDER BY a.asset_id, c.credit_order;
 \end{tabular}
 \end{table}
 
-Six credits cover three works. The waterfront photograph lists Amelia Tan first even though Mei Lin has the smaller identifier, and Mei Lin is photographer on asset 1 but photo editor on asset 2: the role belongs to the pairing, not to the person.
+The three works have six credits. Amelia Tan leads the waterfront byline despite having a higher ID than Mei Lin. Mei Lin is the photographer on asset 1 and the photo editor on asset 2.
 
 \subsection{Q2: Events without coverage}
 
@@ -894,9 +897,11 @@ Farewell breakfast & 0 & 0 & 0 & 0\\
 
 The reception has three works but five files, because two works have a second version. The farewell breakfast remains visible with zero works; an inner join would have dropped it.
 
-\subsection{Q3: What may Pacific News broadcast at 10:00?}
+\setcounter{topnumber}{2}
+\newpage
+\subsection{Q3: Pacific News television rights at 10:00}
 
-The news desk asks which versions Pacific News may broadcast on television at the demonstration time. The opening instant of a grant is included and the expiry instant is excluded.
+Which files may Pacific News broadcast at 10:00? A grant includes its start and excludes its expiry.
 
 \begin{lstlisting}
 SELECT g.asset_id, g.version_no, a.title,
@@ -929,19 +934,18 @@ ORDER BY g.asset_id, g.version_no;
 \end{tabular}
 \end{table}
 
-Three versions qualify. The grant for the press questions clip starts exactly at 10:00 and is included. Only version 2 of the portrait appears; version 1 has no television grant from Pacific News.
+The three matches include the crop and the clip whose grant starts at 10:00.
 
+\newpage
 \subsection{Q4: Latest files without an active grant}
 
-The rights coordinator needs the clearance queue: the latest file of every work that has no grant active at the demonstration time.
+Which latest versions have no active grant at 10:00?
 
 \begin{lstlisting}
 WITH ranked AS (
-  SELECT v.asset_id, v.version_no,
-         ROW_NUMBER() OVER (
-           PARTITION BY v.asset_id
-           ORDER BY v.created_at DESC, v.version_no DESC
-         ) AS rn
+  SELECT v.asset_id, v.version_no, ROW_NUMBER() OVER (
+    PARTITION BY v.asset_id
+    ORDER BY v.created_at DESC, v.version_no DESC) AS rn
   FROM asset_version AS v
   WHERE v.created_at <= '2026-11-18 10:00:00'
 )
@@ -975,8 +979,10 @@ ORDER BY r.asset_id;
 \end{tabular}
 \end{table}
 
-Five files need clearance. The first cut of Summit highlights has an active right, but its latest edit has only grants that start later and therefore stays in the queue.
+Five files lack clearance. The grant for Summit highlights V1 does not cover V2.
 
+\setcounter{topnumber}{3}
+\newpage
 \subsection{Q5: Sources of Summit highlights V2}
 
 The picture editor needs every file that went into the final edit, directly or through earlier edits, before distributing it.
@@ -1024,9 +1030,9 @@ ORDER BY steps_back, t.asset_id, t.version_no;
 
 Two direct sources expand to seven distinct files. The recursion terminates because every edge leads to an older version, and the aggregate keeps the shortest path when a file occurs on several paths.
 
-\subsection{Q6: Contributors above the average workload}
+\subsection{Q6: Contributors above the team average}
 
-The picture editor wants to know who carries more credited works than the average contributor. Contributors without an assignment belong to the reference population.
+Which contributors exceed the mean workload across all registered contributors, including those with no credits?
 
 \begin{lstlisting}
 WITH workload AS (
@@ -1043,8 +1049,7 @@ SELECT display_name, credited_works,
 FROM workload
 WHERE credited_works > (SELECT AVG(credited_works)
                         FROM workload)
-ORDER BY credited_works DESC, display_name,
-         contributor_id;
+ORDER BY credited_works DESC, display_name, contributor_id;
 \end{lstlisting}
 
 \begin{table}[t]
@@ -1065,6 +1070,7 @@ Mei Lin & 4 & 3.125\\
 
 The mean is $25 / 8 = 3.125$ works. Because the left join keeps Noah Lim with zero works, the average is taken over all registered contributors.
 
+\newpage
 \subsection{Q7: May Pacific News broadcast the original portrait?}
 
 This query answers the question of the introduction. Each pair of the request is checked separately, and the last column checks whether one active grant covers all three parts.
@@ -1147,6 +1153,7 @@ ORDER BY a.asset_id;
 
 Three photographs and three clips pass. Flags at dusk qualifies exactly at the 70 mm boundary, which confirms that the comparison is inclusive.
 
+\clearpage
 \section{Web application}
 
 \subsection{Architecture}
@@ -1172,8 +1179,9 @@ The bonus component is a local web application in the \texttt{bonus} directory, 
 
 \subsection{Query interface}
 
-The Rights desk page implements the query option of the bonus. The user selects an outlet, a use category, a status and a reference time, in any combination, and the server builds one SELECT statement from those filters. Identifiers are converted to integers, the time is normalised and the status is chosen from a fixed list, so no user input reaches the statement as text. The page shows the grants as cards or as a table, and View SQL displays the statement that was executed.
+Figure~\ref{fig:web} shows the Rights desk query interface. The user selects an outlet, a use category, a status and a reference time, in any combination, and the server builds one SELECT statement from those filters. Identifiers are converted to integers, the time is normalised and the status is chosen from a fixed list, so no user input reaches the statement as text. The page shows the grants as cards or as a table, and View SQL displays the statement that was executed.
 
+\newpage
 \subsection{Data-entry interface}
 
 \begin{table}[t]
@@ -1188,13 +1196,13 @@ Condition & Detected by & Response\\
 \midrule
 End not later than start & Browser, then server & 400\\
 Duplicate combination & Primary key (1062) & 409\\
-Unknown version, outlet or use & Foreign key (1216, 1452, 1264) & 422\\
+Unknown version, outlet or use & Foreign key (1216, 1452) & 422\\
 Start before the file was created & Trigger (1644) & 422\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The New grant form implements the data-entry option. The version list is limited to the selected work, and the form checks that the end of the period is later than its start. The server validates the six fields again and then relies on the database: the primary key rejects a second grant for the same combination, the foreign keys reject a version, outlet or category that does not exist, and the check constraint rejects a reversed interval and a trigger rejects a grant that starts before its file version was created (Table~\ref{tab:errors}). After a successful insert the page offers to show the INSERT statement.
+The New grant form lists only versions of the selected work. The browser checks that the end follows the start. The server validates all six fields again before insertion. The primary key prevents duplicate grants, and foreign keys require an existing version, outlet and use category. A check constraint enforces the interval order. A trigger rejects a grant starting before the file exists (Table~\ref{tab:errors}). After a successful insert, the user can inspect the INSERT statement.
 
 \subsection{Other pages, security and practice mode}
 
@@ -1205,13 +1213,13 @@ The New grant form implements the data-entry option. The version list is limited
 \label{fig:web}
 \end{figure}
 
-The Asset library opens a detail dialog with the byline and its review decisions, the versions of the work, the direct sources of the selected version and the versions that use it (Figure~\ref{fig:web}). The SQL explorer runs the eight report queries and shows any table; it accepts a query or table name from a fixed list, not SQL text. The application account \texttt{pressdesk} has SELECT on the schema and INSERT on \texttt{publication\_grant} only. The server checks the Host header of every request and the Origin header of every POST, limits a POST body to 4096 bytes and sends a content security policy that allows no external resource. The practice launcher opens the SQL explorer at Query 7 with a guide strip that leads through the demonstration in four steps and can be collapsed for an English presentation.
+The Asset library opens a detail dialog with the byline and its review decisions, the versions of the work, the direct sources of the selected version and the versions that use it. The SQL explorer runs the eight report queries and shows any table; it accepts a query or table name from a fixed list, not SQL text. The application account \texttt{pressdesk} has SELECT on the schema and INSERT on \texttt{publication\_grant} only. The server checks the Host header of every request and the Origin header of every POST, limits a POST body to 4096 bytes and sends a content security policy that allows no external resource. The practice launcher opens the SQL explorer at Query 7 with a guide strip that leads through the demonstration in four steps and can be collapsed for an English presentation.
 
+\onecolumn
 \section{Verification}
+\renewcommand{\arraystretch}{1.2}
 
-\subsection{Integrity checks}
-
-\begin{table*}[t]
+\begin{table*}[!ht]
 \centering
 \caption{The fifteen integrity assertions of \texttt{sql/04\_checks.sql}.}
 \label{tab:assertions}
@@ -1250,23 +1258,30 @@ No. & Attempted operation & Expected result and mechanism\\
 \end{minipage}
 \end{table*}
 
+\noindent\begin{minipage}[t]{0.48\textwidth}
+\subsection{Integrity checks}
+
 The script \texttt{sql/04\_checks.sql} defines a stored procedure that opens a transaction, attempts the fifteen operations of Table~\ref{tab:assertions}, rolls back and reports the outcome. Every expected failure is caught by a handler, so the procedure continues; it prints \texttt{15 / 15 passed} only if all assertions hold.
 
 \subsection{Reproducibility and environment}
 
 The scripts are independent of the web application. Selecting an empty schema and executing \texttt{01\_schema.sql}, \texttt{02\_sample.sql} and \texttt{03\_queries.sql} in this order reproduces the dataset and the row counts reported above; executing \texttt{04\_checks.sql} in a new session with the same schema selected prints \texttt{15 / 15 passed} and the column dictionary. The application is started with \texttt{Start\_Demo.bat} or \texttt{Practice.bat} on Windows and with \texttt{Start\_Demo.sh} or \texttt{Practice.sh} on macOS; \texttt{--check} runs the integrity procedure on a fresh practice instance and exits. The SQL was executed on MySQL Server 8.0.46. The application requires Python 3.10 or later and was run with Python 3.10 on Windows and with Python 3.12 and 3.15 on macOS.
 
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
 \section{Conclusion}
 
-The project delivers a twelve-relation database for a conference press pool, with a sample dataset, eight analytical queries, a verification procedure and a web application. The ternary grant relationship and its composite key are the core of the design: they make a permission a property of one exact file version, one outlet and one use, and they allow the database to reject both a duplicate grant and a permission that was inferred rather than recorded.
+The press pool database records credits, file provenance and publication grants in twelve relations. Its composite grant key prevents duplicate grants for the same version, outlet and use. Query 7 shows why all three matter. Each pair in the request matches an active grant, yet Pacific News has no television rights for the original portrait. The rights check therefore returns zero.
 
-The model keeps one window per combination and does not record renewals; the reviews are stored but no workflow enforces that a credit was reviewed before a work is distributed; the application has no user accounts and relies on the operating system for access control; the media files are outside the database. Possible extensions are a grant history with several windows per combination, a review workflow with a required state, authenticated users with role-based permissions, and a full-text index over titles and captions.
+The model stores one validity window per grant and keeps no renewal history. Editors can record credit reviews, but publication does not require approval. The application relies on operating system access controls and stores only media metadata. Future work could add renewal history, mandatory reviews and role-based access.
+
+\end{minipage}\par
 
 \section*{Contributions}
 
 The core code (the SQL scripts and the web application) was produced by an AI assistant, and this report was drafted by an AI assistant. All three members reviewed the code, the report and the demonstration together.
 
-\begin{table*}[t]
+\begin{table*}[!ht]
 \centering
 \caption{Contributions of the group members.}
 \footnotesize
@@ -1281,49 +1296,14 @@ Zhang Sihua & Joint review of the code, the report and the demonstration\\
 \end{tabular}
 \end{table*}
 
-{\footnotesize
-\begin{thebibliography}{9}
-
-\bibitem{codd1970}
-E.~F. Codd.
-\newblock A relational model of data for large shared data banks.
-\newblock \emph{Communications of the ACM}, 13(6):377--387, 1970.
-
-\bibitem{chen1976}
-P.~P. Chen.
-\newblock The entity--relationship model: toward a unified view of data.
-\newblock \emph{ACM Transactions on Database Systems}, 1(1):9--36, 1976.
-
-\bibitem{elmasri2016}
-R.~Elmasri and S.~B. Navathe.
-\newblock \emph{Fundamentals of Database Systems}.
-\newblock Pearson, 7th edition, 2016.
-
-\bibitem{silberschatz2020}
-A.~Silberschatz, H.~F. Korth and S.~Sudarshan.
-\newblock \emph{Database System Concepts}.
-\newblock McGraw-Hill, 7th edition, 2020.
-
-\bibitem{mysql}
-Oracle Corporation.
-\newblock \emph{MySQL 8.0 Reference Manual}.
-\newblock \url{https://dev.mysql.com/doc/refman/8.0/en/}, accessed December 2026.
-
-\bibitem{python}
-Python Software Foundation.
-\newblock \emph{The Python Standard Library: \texttt{http.server}}.
-\newblock \url{https://docs.python.org/3/library/http.server.html}, accessed December 2026.
-
-\end{thebibliography}
-}
-
+\clearpage
 \appendix
 \section{Evidence screenshots}
 \label{app:evidence}
 
 The result grids were produced with MySQL 8.0.46 on the initial dataset; the web screenshots were taken from the application.
 
-\begin{figure*}[t]
+\begin{figure*}[!htp]
 \centering
 \shot{sample-credit}{(a) \texttt{credit}}\hfill
 \shot{sample-asset-version}{(b) \texttt{asset\_version}}\hfill
@@ -1331,15 +1311,15 @@ The result grids were produced with MySQL 8.0.46 on the initial dataset; the web
 \caption{Sample data: the byline, the file versions and the grants.}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[!htp]
 \centering
 \shot{sample-media-asset}{(a) \texttt{media\_asset}}\hfill
 \shot{sample-version-source}{(b) \texttt{version\_source}}\hfill
-\shot{sample-contributor-credit-review}{(c) \texttt{contributor} and \texttt{credit\_review}}
-\caption{Sample data: the works, the source links and the contributors with their reviews.}
+\shot{sample-contributor-credit-review}{(c) \texttt{contributor}}
+\caption{Sample data: the works, their source links and the contributors.}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[!htp]
 \centering
 \shot{sample-photograph}{(a) \texttt{photograph}}\hfill
 \shot{sample-press-event}{(b) \texttt{press\_event}}\hfill
@@ -1347,49 +1327,50 @@ The result grids were produced with MySQL 8.0.46 on the initial dataset; the web
 \caption{Sample data: the technical metadata and the events.}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[!htp]
 \centering
-\shotw{sample-media-outlet}{(a) \texttt{media\_outlet}}\hfill
-\shotw{sample-use-category}{(b) \texttt{use\_category}}
-\caption{Sample data: the outlets and the use categories.}
+\shot{sample-media-outlet}{(a) \texttt{media\_outlet}}\hfill
+\shot{sample-use-category}{(b) \texttt{use\_category}}\hfill
+\shot{sample-credit-review}{(c) \texttt{credit\_review}}
+\caption{Sample data: media outlets, use categories and all six credit reviews.}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[!htp]
 \centering
 \shotw{q1}{(a) Query 1}\hfill
 \shotw{q7}{(b) Query 7}
 \caption{Query results: the byline of the welcome reception and the exact grant check.}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[!htp]
 \centering
 \shotw{q3}{(a) Query 3}\hfill
 \shotw{q6}{(b) Query 6}
 \caption{Query results: the television grants at 10:00 and the contributors above the average.}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[!htp]
 \centering
 \shotw{q2}{(a) Query 2}\hfill
 \shotw{q8}{(b) Query 8}
 \caption{Query results: the event coverage and the technical shortlist.}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[!htp]
 \centering
 \shotw{q4}{(a) Query 4}\hfill
 \shotw{q5}{(b) Query 5}
 \caption{Query results: the clearance queue and the sources of the final edit.}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[!htp]
 \centering
 \shotw{web-rights-desk}{(a) Rights desk before the insert}\hfill
 \shotw{web-new-grant}{(b) The New grant form}
 \caption{The web application: the query interface and the data-entry form.}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[!htp]
 \centering
 \shotw{web-four-grants}{(a) Rights desk after the insert}\hfill
 \shotw{web-duplicate}{(b) A repeated insert is rejected}
