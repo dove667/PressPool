@@ -1,14 +1,14 @@
 @echo off
 setlocal DisableDelayedExpansion
 title APEC Press Pool - MySQL
-pushd "%~dp0" || (
+pushd "%~dp0.." || (
     echo Cannot open the project folder. Extract the entire ZIP to a local folder.
     pause
     exit /b 1
 )
 for %%F in (
-    bonus\app.py bonus\database.py bonus\queries.py
-    bonus\static\index.html bonus\static\app.css bonus\static\app.js
+    bonus\app.py bonus\database.py bonus\queries.py bonus\records.py
+    bonus\static\index.html bonus\static\app.css bonus\static\app.js bonus\static\manage.js
     bonus\static\press.png bonus\static\results.css bonus\static\results.js
     sql\01_schema.sql sql\02_sample.sql sql\03_queries.sql sql\04_checks.sql
 ) do (

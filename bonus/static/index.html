@@ -5,22 +5,17 @@
 <title>Press Pool · APEC Media Desk</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="results.css"><link rel="stylesheet" href="app.css">
-<script defer src="results.js"></script><script defer src="app.js"></script>
+<script defer src="results.js"></script><script defer src="app.js"></script><script defer src="manage.js"></script>
 </head>
 <body>
 <header><div class="wrap top">
   <a class="wordmark" href="#rights" aria-label="Press Pool home"><i class="stamp"></i>Press Pool</a>
-  <nav aria-label="Workspace"><a href="#rights">Rights desk</a><a href="#assets">Asset library</a><a href="#sql">SQL explorer</a></nav>
+  <nav aria-label="Workspace"><a href="#rights">Rights desk</a><a href="#assets">Asset library</a><a href="#manage">Data manager</a><a href="#sql">SQL explorer</a></nav>
   <span id="connection" class="connection">Connecting</span>
-  <button id="coachToggle" class="link" aria-controls="coach" aria-expanded="false" title="中文演示指引" disabled>Guide</button>
   <button id="add" class="primary" disabled><b aria-hidden="true">＋</b> New grant</button>
 </div></header>
 <main class="wrap">
   <div id="fatal" role="alert" hidden></div>
-  <section id="coach" lang="zh-CN" hidden aria-label="演示指引">
-    <div aria-live="polite"><strong id="coachTitle"></strong><p id="coachBody"></p></div>
-    <button class="secondary" id="coachNext"></button>
-  </section>
   <section id="rights" hidden>
     <div class="intro"><div><div class="eyebrow">APEC &nbsp;/&nbsp; HOST PRESS CENTRE</div>
       <h1>Publication rights</h1></div>
@@ -53,11 +48,20 @@
       <div class="resultsbar"><h3>Executed SQL</h3><button class="secondary" id="rerun">Run again</button></div>
       <pre id="statement"></pre></div></div>
   </section>
+  <section id="manage" hidden>
+    <div class="intro"><div><div class="eyebrow">APEC &nbsp;/&nbsp; HOST PRESS CENTRE</div><h1>Data manager</h1></div>
+      <button id="recordNew" class="primary" disabled>New record</button></div>
+    <div class="manager-tools"><label>Record type<select id="recordType"></select></label>
+      <label>Find in this list<input type="search" id="recordSearch" placeholder="Search records"></label>
+      <button id="recordRefresh" class="secondary">Refresh</button></div>
+    <p id="recordNote" class="hint"></p>
+    <p id="recordStatus" role="status" aria-live="polite"></p>
+    <div id="recordRows" class="record-table"></div>
+  </section>
   <footer><span>APEC Press Pool &nbsp; / &nbsp; AI205</span><span>Course dataset · Simulated editorial imagery</span></footer>
 </main>
 <dialog id="formModal"><div class="dialoghead"><h2>New publication grant</h2><button class="close" aria-label="Close">×</button></div>
   <form id="entry">
-    <p lang="zh-CN" id="coachForm" hidden>第 3 步　核对 A1 原图 V1、Pacific News 和 Television。保留默认时间，点底部 Save grant 写入一次。</p>
     <div class="preview" id="preview"></div>
     <div class="row pair"><label>Media asset<select id="assetPick" name="asset_id" required></select></label>
     <label>Version<select id="versionPick" name="version_no" required></select></label></div>
@@ -73,4 +77,14 @@
 </dialog>
 <dialog id="details"><div class="dialoghead"><h2>Asset details</h2><button class="close" aria-label="Close">×</button></div><div id="detailContent"></div></dialog>
 <dialog id="code"><div class="dialoghead"><h2>Executed SQL</h2><button class="close" aria-label="Close">×</button></div><pre id="liveSQL"></pre></dialog>
+<dialog id="recordModal"><div class="dialoghead"><h2 id="recordTitle"></h2><button type="button" class="close" aria-label="Close">×</button></div>
+  <form id="recordForm"><p id="recordHint" class="hint"></p><div id="recordFields" class="record-fields"></div>
+    <p id="recordError" class="record-error" role="alert" hidden></p>
+    <div class="actions"><button type="button" class="cancel secondary">Cancel</button><button id="recordSave" class="primary">Save record</button></div></form>
+</dialog>
+<dialog id="deleteModal"><div class="dialoghead"><h2>Delete record</h2><button type="button" class="close" aria-label="Close">×</button></div>
+  <form id="deleteForm"><p id="deleteDescription"></p><p class="hint">This permanently removes this record from the current session. Records with dependencies cannot be deleted.</p>
+    <p id="deleteError" class="record-error" role="alert" hidden></p>
+    <div class="actions"><button type="button" class="cancel secondary">Cancel</button><button id="deleteConfirm" class="danger">Delete record</button></div></form>
+</dialog>
 </body></html>

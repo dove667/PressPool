@@ -9,6 +9,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from records import SPECS
 
 ROOT = Path(__file__).resolve().parents[1]
 SQL = ROOT / "sql"
@@ -158,9 +159,15 @@ class LocalDatabase:
         finally:
             boot.unlink(missing_ok=True)
         self.run((SQL / "01_schema.sql").read_text(encoding="utf-8-sig"), admin=True)
-        self.run(f"GRANT INSERT ON {DB_NAME}.publication_grant TO 'pressdesk'@'localhost';", admin=True)
-        # The seed procedure also adds reviews to older copies of this demo.
-        self.run((SQL / "02_sample.sql").read_text(encoding="utf-8-sig"), admin=True)
+        # Only row operations on the desk's allowlisted tables; no DDL or global privileges.
+        self.run("\n".join(f"GRANT INSERT, UPDATE, DELETE ON {DB_NAME}.`{name}` TO 'pressdesk'@'localhost';"
+                          for name in SPECS), admin=True)
+        # Seed once per state folder, including the review-table upgrade for old
+        # copies. Subsequent starts must preserve edits and intentional deletions.
+        seeded = self.home / ".seed-v2-ready"
+        if not seeded.exists():
+            self.run((SQL / "02_sample.sql").read_text(encoding="utf-8-sig"), admin=True)
+            seeded.touch()
 
     def close(self):
         if self.server is not None and self.server.poll() is None:

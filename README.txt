@@ -8,10 +8,10 @@ beside the launchers. The computer needs Python 3.10+ and MySQL Server
 3.10 and MySQL 8.0.46 on Windows, and Python 3.12 and 3.15 with the Homebrew
 MySQL 8.0.46 on macOS. No Python packages or external web services are needed.
 
-Windows   Practice.bat      Start here. Fresh data, Q7 and Chinese rehearsal tips.
+Windows   Practice.bat      Start here. Fresh sample data and Q7.
           Start_Demo.bat    Keeps the data across runs on this Windows account.
 
-macOS     Practice.sh       Start here. Fresh data, Q7 and Chinese rehearsal tips.
+macOS     Practice.sh       Start here. Fresh sample data and Q7.
           Start_Demo.sh     Keeps the data across runs on this macOS account.
 
 On Windows, double-click one launcher. On macOS, run one launcher in a terminal
@@ -35,9 +35,8 @@ Homebrew and installer folders.
 
 Live demo on slide 9 (2 min 10 s)
 ---------------------------------
-Launch scripts/Practice.bat or scripts/Practice.sh BEFORE the talk. Q7 runs automatically. Follow the blue
-strip while rehearsing. Collapse it at the top for an English presentation.
-The Guide button brings it back. The local site needs its running console.
+Launch scripts/Practice.bat or scripts/Practice.sh BEFORE the talk. Q7 runs automatically. Follow the steps below while rehearsing.
+The local site needs its running console.
 
 1. Q7 checks whether Pacific News may televise the original portrait at
    10:00 UTC+8 on 18 Nov 2026. Read 1, 1, 1, 0. Each pair occurs, but
@@ -51,7 +50,7 @@ The Guide button brings it back. The local site needs its running console.
 
 To repeat from scratch, stop the practice console with Ctrl+C, then open
 Practice.bat or Practice.sh again. Refresh and Reset filters do not remove
-saved grants. scripts/Start_Demo.bat opens Rights desk without the guide and retains
+saved grants. scripts/Start_Demo.bat opens Rights desk and retains
 edits.
 
 For questions after the talk, View SQL and View INSERT show the queries.

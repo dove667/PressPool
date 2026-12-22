@@ -16,6 +16,7 @@ import webbrowser
 
 from database import LocalDatabase, QueryError, ROOT
 from queries import REPORTS, TABLES, lookup
+from records import SPECS, listing, mutate
 
 STATIC = ROOT / "bonus" / "static"
 CLOCK = "2026-11-18T10:00"
@@ -128,7 +129,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         if not url.path.startswith("/api/"):
-            if url.path not in {"/","/index.html","/app.css","/app.js","/press.png","/results.css","/results.js"}:
+            if url.path not in {"/","/index.html","/app.css","/app.js","/manage.js","/press.png","/results.css","/results.js"}:
                 return self.send_error(404)
             return super().do_GET()
         self.api(url)
@@ -142,7 +143,7 @@ class Handler(SimpleHTTPRequestHandler):
             if self.headers.get("Host") != self.server.host_name:
                 return self.respond({"error":"Open the address printed by the launcher."},403)
             if self.command == "POST":
-                if url.path != "/api/grants":
+                if url.path not in {"/api/grants", "/api/records"}:
                     return self.respond({"error":"Unknown action."},404)
                 if (self.headers.get_content_type() != "application/json"
                         or self.headers.get("Origin") != "http://" + self.server.host_name):
@@ -150,11 +151,16 @@ class Handler(SimpleHTTPRequestHandler):
                 n = int(self.headers.get("Content-Length", "0"))
                 if not 0 < n <= 4096:
                     raise ValueError("Invalid request size.")
-                result = grant(db, json.loads(self.rfile.read(n)))
-                return self.respond(result,201)
+                payload = json.loads(self.rfile.read(n))
+                result = grant(db, payload) if url.path == "/api/grants" else mutate(db, payload)
+                return self.respond(result,201 if url.path == "/api/grants" or payload.get("action") == "create" else 200)
             params = {k:v[0] for k,v in parse_qs(url.query, keep_blank_values=True).items()}
             if url.path == "/api/catalog":
                 return self.respond(catalog(db))
+            if url.path == "/api/record-types":
+                return self.respond(SPECS)
+            if url.path == "/api/records":
+                return self.respond({"rows": listing(db, params.get("table", ""))})
             if url.path == "/api/rights":
                 return self.respond(rights(db, params))
             if url.path == "/api/view":
@@ -164,11 +170,18 @@ class Handler(SimpleHTTPRequestHandler):
             self.respond({"error":"Unknown view."},404)
         except QueryError as error:
             if error.number == 1062:
-                self.respond({"error":"This version already has a grant for that outlet and use. Select a different combination."},409)
+                message = "That identifier, name or byline position is already in use. Choose another value."
+                if url.path == "/api/grants":
+                    message = "This version already has a grant for that outlet and use. Select a different combination."
+                self.respond({"error":message},409)
+            elif error.number == 1451:
+                self.respond({"error":"Other records still reference this record. Remove the dependent grants, source links, reviews, credits or versions first; no records were deleted."},409)
             elif error.number in (1216,1452,1264):
-                self.respond({"error":"The version, outlet or use is unavailable. Reload the lists and try again."},422)
+                self.respond({"error":"A referenced record is unavailable or a number is out of range. Refresh the lists and check your selection."},422)
             elif error.number == 1644:
-                self.respond({"error":"A grant cannot start before its file version was created. Choose a later start time."},422)
+                self.respond({"error":str(error).rsplit(": ", 1)[-1][:240]},422)
+            elif error.number in (3819,1265,1406,1292):
+                self.respond({"error":"A field violates a data rule. Check positive values, date order and allowed choices."},422)
             else:
                 print(error)
                 self.respond({"error":"MySQL could not complete this operation. Check the launch window."},500)

@@ -6,67 +6,7 @@ const stamp = s => new Date(s.replace(' ','T')+'Z').toLocaleString('en-GB',{day:
 let catalog, results, lastFilters, lastInsert;
 let view='grid', activeQuery='q1', currentPage='', rightsRequest=0, reportRequest=0;
 const practice=new URLSearchParams(location.search).get('practice')==='1';
-let guided=practice, exactGrant=null;
 if(practice)activeQuery='q7';
-
-function openCheck(){
-  activeQuery='q7';
-  if(currentPage==='sql')runReport(activeQuery);
-  else location.hash='sql';
-  window.scrollTo(0,0);
-}
-function demoRights(){
-  $('outlet').value='1';
-  $('use').value='2';
-  $('status').value='active';
-  $('clock').value='2026-11-18T10:00';
-  $('notice').hidden=true;
-  view='grid';
-  if(currentPage==='rights')search();
-  else location.hash='rights';
-  window.scrollTo(0,0);
-}
-function defaultFilters(params){
-  return params && params.get('outlet_id')==='1' && params.get('use_category_id')==='2' &&
-    params.get('status')==='active' && params.get('at')==='2026-11-18T10:00';
-}
-function paintGuide(){
-  $('coach').hidden=!guided;
-  document.body.classList.toggle('guided',guided);
-  $('coachToggle').textContent=guided?'收起指引':'Guide';
-  $('coachToggle').setAttribute('aria-expanded',guided);
-  if(!guided)return;
-  function hint(title,body,action,go){
-    $('coachTitle').textContent=title;
-    $('coachBody').textContent=body;
-    $('coachNext').textContent=action;
-    $('coachNext').hidden=!go;
-    $('coachNext').onclick=go||null;
-  }
-  if(currentPage==='sql' && activeQuery==='q7'){
-    if(exactGrant===null)return hint('正在运行 Q7','在查询结果中找到最后一列 exact_grant。','');
-    if(exactGrant)return hint('第 4 步　核验通过 · 原图已获电视授权',
-      '最后一列为 1，三项条件在同一条记录中成立。现在切回 PPT 第 10 页。重练请在启动窗口按 Ctrl+C，再打开 Practice.bat。',
-      '查看授权记录',demoRights);
-    return hint('第 1 步　Pacific News 能在电视上播这张原图吗？',
-      '看 Q7 最后一列。前面三组两两匹配，但 exact_grant 为 0，原图 V1 还不能播。下一步去 Rights desk 看已有授权。',
-      '下一步 · Rights desk',demoRights);
-  }
-  if(currentPage==='rights' && defaultFilters(lastFilters?.params) && defaultFilters(new URLSearchParams(new FormData($('filters'))))){
-    const hasV1=results.rows.some(g=>Number(g.asset_id)===1 && Number(g.version_no)===1);
-    const count=results.rows.length;
-    if(hasV1)return hint('第 4 步　查到 '+count+' 条授权 · 现在有 A1 / V1 了',
-      '对照原图 V1 和裁剪版 V2。返回 SQL explorer 再查 Q7，看最后一列是否变为 1。无需重复保存。',
-      '重新核验 · Q7',openCheck);
-    return hint('第 2 步　查到 '+count+' 条授权 · 找找合影的版本号',
-      '筛选已填好。点 Search 展示组合查询，合影只有 V2。再点 New grant 给原图 V1 新增授权。',
-      '＋ New grant',()=>newGrant('1','1'));
-  }
-  if(currentPage==='rights' && exactGrant!==null)
-    return hint('回到演示条件','恢复 Pacific News、Television、Active 和 2026 年 11 月 18 日 10:00。只调整筛选，不会删除记录。','恢复筛选',demoRights);
-  hint(currentPage==='assets'?'素材库 · 查看版本和来源':'SQL 查询 · 选择演示问题',
-    '现场演示只用 Q7 和 Rights desk。点右边的按钮，从原图的电视授权开始核对。','开始演示 · Q7',openCheck);
-}
 
 async function request(url,options){
   const response=await fetch('/api/'+url,options);
@@ -86,6 +26,9 @@ function versions(id){return catalog.versions.filter(v=>v.asset_id===id);}
 function asset(id){return catalog.assets.find(row=>row.asset_id===id);}
 function image(a,badge=true){
   const n=Number(a.asset_id)-1;
+  if(n<0||n>=12)return '<span class="picture placeholder" role="img" aria-label="No preview available">'+
+    (badge?'<span class="media">'+(a.asset_type==='PHOTO'?'Photo':'Video')+'</span>':'')+
+    '<span>New '+(a.asset_type==='PHOTO'?'photograph':'video clip')+' · No preview</span></span>';
   const position='--x:'+(n%4)*100/3+'%;--y:'+Math.floor(n/4)*50+'%';
   return '<span class="picture" style="'+position+'" role="img" aria-label="'+esc(a.title)+'">'+
     (badge?'<span class="media">'+(a.asset_type==='PHOTO'?'Photo':'Video')+'</span>':'')+'</span>';
@@ -184,7 +127,6 @@ async function search(){
     lastFilters={label,params};
     results=data;
     renderResults();
-    paintGuide();
   }catch(e){
     if(seq===rightsRequest)problem(e);
   }finally{
@@ -193,6 +135,7 @@ async function search(){
 }
 function renderVersions(chosen){
   const a=asset($('assetPick').value);
+  if(!a){$('versionPick').replaceChildren();$('save').disabled=true;$('preview').textContent='Create a media asset in Data manager first.';return;}
   const all=versions(a.asset_id);
   $('versionPick').replaceChildren(...all.map(v=>new Option('V'+v.version_no,v.version_no)));
   if(chosen)$('versionPick').value=chosen;
@@ -201,12 +144,10 @@ function renderVersions(chosen){
 }
 function newGrant(id,version){
   $('entry').reset();
-  $('assetPick').value=id||catalog.assets[0].asset_id;
+  $('assetPick').value=id||catalog.assets[0]?.asset_id||'';
   renderVersions(version);
   $('outletPick').value=$('outlet').value||'1';
   $('usePick').value=$('use').value||'2';
-  $('coachForm').hidden=!(guided && $('assetPick').value==='1' && $('versionPick').value==='1' &&
-    $('outletPick').value==='1' && $('usePick').value==='2');
   $('formError').hidden=true;
   $('formModal').showModal();
 }
@@ -256,12 +197,10 @@ function makeMenu(){
 }
 async function runReport(key){
   activeQuery=key;
-  if(key==='q7')exactGrant=null;
   $('dataset').replaceChildren();
   $('dataset').removeAttribute('data-exact');
   $('question').textContent='Running query…';
   $('statement').textContent='';
-  paintGuide();
   const seq=++reportRequest;
   $('fatal').hidden=true;
   $('reports').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.key===key));
@@ -275,22 +214,22 @@ async function runReport(key){
     if(data.rows.length)resultGrid($('dataset'),title,Object.keys(data.rows[0]),data.rows.map(Object.values));
     else empty($('dataset'),'0 rows returned.');
     if(key==='q7'){
-      exactGrant=Number(data.rows[0]?.exact_grant)===1;
+      const exactGrant=Number(data.rows[0]?.exact_grant)===1;
       $('dataset').dataset.exact=exactGrant?'1':'0';
     }
-    paintGuide();
   }catch(e){problem(e);}
   finally{if(seq===reportRequest)$('rerun').disabled=false;}
 }
 function route(){
-  const pages=['rights','assets','sql'];
+  const pages=['rights','assets','sql','manage'];
   const hash=location.hash.slice(1);
   currentPage=pages.includes(hash)?hash:'rights';
   pages.forEach(id=>$(id).hidden=id!==currentPage);
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+currentPage));
   if(currentPage==='rights')search();
-  if(currentPage==='assets'){showLibrary();paintGuide();}
+  if(currentPage==='assets')showLibrary();
   if(currentPage==='sql')runReport(activeQuery);
+  if(currentPage==='manage')loadRecords().catch(problem);
   window.scrollTo(0,0);
 }
 async function init(){
@@ -305,9 +244,7 @@ async function init(){
   choose($('usePick'),catalog.uses,'use_category_id','category_name');
   $('outlet').value='1';$('use').value='2';
   $('filters').onsubmit=e=>{e.preventDefault();$('notice').hidden=true;search();};
-  $('filters').oninput=()=>{$('notice').hidden=true;paintGuide();};
-  $('coachToggle').disabled=false;
-  $('coachToggle').onclick=()=>{guided=!guided;paintGuide();};
+  $('filters').oninput=()=>{$('notice').hidden=true;};
   $('reset').onclick=()=>{
     $('filters').reset();$('outlet').value='';$('use').value='';$('status').value='all';
     $('notice').hidden=true;search();
@@ -318,7 +255,7 @@ async function init(){
   $('add').onclick=()=>newGrant();
   $('entry').onsubmit=save;
   $('assetPick').onchange=()=>renderVersions();
-  $('entry').oninput=()=>{$('formError').hidden=true;$('coachForm').hidden=true;};
+  $('entry').oninput=()=>{$('formError').hidden=true;};
   $('keyword').oninput=showLibrary;
   $('kind').onchange=showLibrary;
   $('rerun').onclick=()=>runReport(activeQuery);
@@ -327,5 +264,7 @@ async function init(){
   window.addEventListener('hashchange',route);
   route();
 }
-init().catch(e=>{$('connection').textContent='Connection failed';problem(e);});
+document.addEventListener('DOMContentLoaded',()=>{
+  init().catch(e=>{$('connection').textContent='Connection failed';problem(e);});
+});
 

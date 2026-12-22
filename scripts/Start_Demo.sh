@@ -11,8 +11,8 @@ cd "$(dirname "$0")/.." || {
   fail
 }
 for file in \
-  bonus/app.py bonus/database.py bonus/queries.py \
-  bonus/static/index.html bonus/static/app.css bonus/static/app.js \
+  bonus/app.py bonus/database.py bonus/queries.py bonus/records.py \
+  bonus/static/index.html bonus/static/app.css bonus/static/app.js bonus/static/manage.js \
   bonus/static/press.png bonus/static/results.css bonus/static/results.js \
   sql/01_schema.sql sql/02_sample.sql sql/03_queries.sql sql/04_checks.sql; do
   if [ ! -f "$file" ]; then
