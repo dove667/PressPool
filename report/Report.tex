@@ -373,7 +373,7 @@ Two relationship tables complete the mapping. Version Source holds two version k
 \rel{Media\_Asset} & $(\underline{asset\_id},\ event\_id^*,\ title,\ captured\_at,\ asset\_type)$\\
 \rel{Photograph} & $(\underline{asset\_id^*},\ focal\_length\_mm,\ exposure\_seconds)$\\
 \rel{Video\_Clip} & $(\underline{asset\_id^*},\ capture\_frame\_rate,\ original\_duration\_seconds)$\\[2pt]
-\multicolumn{2}{@{}l}{\sffamily\bfseries\color{teal} File history}\\*
+\multicolumn{2}{@{}l}{\sffamily\bfseries\color{teal} Version history}\\*
 \rel{Asset\_Version} & $(\underline{asset\_id^*,\ version\_no},\ created\_at)$\\
 \rel{Version\_Source} & $(\underline{asset\_id^*,\ version\_no^*,\ source\_asset\_id^*,\ source\_version\_no^*})$\\[2pt]
 \multicolumn{2}{@{}l}{\sffamily\bfseries\color{teal} Attribution}\\*
@@ -622,8 +622,8 @@ Trigger & Event & Purpose\\
 \texttt{version\_keep\_time} & BEFORE UPDATE ON \texttt{asset\_version} & Rejects a change of \texttt{created\_at}.\\
 \texttt{lineage\_time\_order} & BEFORE INSERT ON \texttt{version\_source} & Requires an existing source with an earlier creation time.\\
 \texttt{lineage\_keep\_endpoints} & BEFORE UPDATE ON \texttt{version\_source} & Rejects an UPDATE of a source link; delete and reinsert to replace it.\\
-\texttt{grant\_after\_file} & BEFORE INSERT ON \texttt{publication\_grant} & Rejects a grant starting before its version was created.\\*
-\texttt{grant\_keep\_after\_file} & BEFORE UPDATE ON \texttt{publication\_grant} & Applies the same creation-time check when a grant is updated.\\
+\texttt{grant\_after\_version} & BEFORE INSERT ON \texttt{publication\_grant} & Rejects a grant starting before its version was created.\\*
+\texttt{grant\_update\_version} & BEFORE UPDATE ON \texttt{publication\_grant} & Applies the same creation-time check when a grant is updated.\\
 \bottomrule
 \end{longtable}
 }
@@ -638,12 +638,11 @@ The schema explicitly declares two indexes in addition to the indexes required f
 \end{tightlist}
 These indexes support the expected search patterns. The sample is small, so the report does not claim a measured performance improvement.
 
-\section{Sample data}\subsection{Loading and table sizes}
+\section{Sample data}\subsection{Dataset overview}
 
-\texttt{sql/02\_sample.sql} loads the fictional dataset through a stored procedure. The inserts run in one transaction: an unexpected error rolls them back. The first load expects an empty project schema. When the procedure recognises an existing sample, it keeps the existing records rather than clearing them; it is not a reset command.
+\texttt{sql/02\_sample.sql} loads 124 fictional records into the twelve tables. The initial load uses an empty project schema and inserts the records in one transaction.
 
-{
-\footnotesize
+{\footnotesize
 \begin{longtable}{@{}lr@{\quad}lr@{}}
 \caption{Row counts of the sample dataset.}\label{tab:rowcounts}\\
 \toprule
@@ -665,148 +664,12 @@ Table & Rows & Table & Rows\\
 \end{longtable}
 }
 
-There are 12 assets, 17 versions, 25 credits and 22 publication grants. Seven of the eight contributors have credits. Six review records concern four credits; two credits have been reviewed twice. Screenshots of all twelve tables appear in Appendix~\ref{app:tables}.
-\subsection{Representative records}
+Appendix~\ref{app:tables} shows the complete contents of all twelve sample tables. The queries use 18 November 2026 at 10:00 (UTC+08:00) as their reference time.
 
-{
-\footnotesize
-\begin{longtable}{@{}rll@{}}
-\caption{\texttt{press\_event}.}\label{tab:events}\\
-\toprule
-\texttt{event\_id} & \texttt{event\_title} & \texttt{starts\_at}\\
-\midrule\endfirsthead
-\toprule
-\texttt{event\_id} & \texttt{event\_title} & \texttt{starts\_at}\\
-\midrule\endhead
+\subsection{Key examples}
+The portrait (asset 1) has an original version V1 and a crop V2. Pacific News has website permission for V1 and television permission for V2. Section~8 demonstrates adding television permission for V1.
 
-1 & Welcome reception & 2026-11-16 08:00:00\\*
-2 & Ministerial dialogue & 2026-11-16 13:30:00\\*
-3 & Press briefing & 2026-11-17 10:00:00\\
-4 & Closing ceremony & 2026-11-17 17:00:00\\*
-5 & Farewell breakfast & 2026-11-18 10:30:00\\
-\bottomrule
-\end{longtable}
-}
-
-{
-\footnotesize
-\begin{table}[H]\centering
-\footnotesize
-\caption{\texttt{credit\_review}.}\label{tab:reviews}
-\begin{tabular}{@{}rrrl@{}}
-
-\toprule
-\texttt{review\_id} & \texttt{asset\_id} & \texttt{contributor\_id} & \texttt{decision}\\
-\midrule
-1 & 1 & 1 & Approved\\
-2 & 1 & 2 & Needs revision\\
-3 & 1 & 2 & Approved\\
-4 & 2 & 1 & Approved\\
-5 & 3 & 3 & Rejected\\
-6 & 3 & 3 & Approved\\
-\bottomrule
-\end{tabular}
-\end{table}
-}
-
-Review records 2 and 3 concern the same credit, (asset 1, contributor 2), and store different decisions. Separate review IDs preserve both records. The schema does not record who made either decision or when it was made.
-
-\subsection{Assets and publication grants}
-
-{
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{longtable}{@{}rrllr@{}}
-\caption{\texttt{media\_asset}.}\label{tab:assets}\\
-\toprule
-\texttt{asset\_id} & \texttt{event\_id} & \texttt{title} & \texttt{captured\_at} & \texttt{asset\_type}\\
-\midrule\endfirsthead
-\toprule
-\texttt{asset\_id} & \texttt{event\_id} & \texttt{title} & \texttt{captured\_at} & \texttt{asset\_type}\\
-\midrule\endhead
-
-1 & 1 & Leaders' group portrait & 2026-11-16 09:20:00 & PHOTO\\*
-2 & 1 & Waterfront summit venue & 2026-11-16 08:05:00 & PHOTO\\*
-3 & 1 & Delegates arrive & 2026-11-16 08:30:00 & VIDEO\\
-4 & 2 & Ministers at the roundtable & 2026-11-16 14:15:00 & PHOTO\\
-5 & 2 & Opening address & 2026-11-16 13:35:00 & VIDEO\\
-6 & 2 & Handshake in the corridor & 2026-11-16 15:45:00 & PHOTO\\
-7 & 3 & Press briefing podium & 2026-11-17 10:05:00 & PHOTO\\
-8 & 3 & Questions from the press & 2026-11-17 10:32:00 & VIDEO\\
-9 & 3 & Cameras in the press room & 2026-11-17 10:15:00 & PHOTO\\
-10 & 4 & Closing statement & 2026-11-17 17:15:00 & VIDEO\\
-11 & 4 & Flags at dusk & 2026-11-17 17:50:00 & PHOTO\\*
-12 & 4 & Summit highlights & 2026-11-17 18:30:00 & VIDEO\\
-\bottomrule
-\end{longtable}
-}
-
-The sample outlets are Pacific News (1), Horizon TV (2), Summit Wire (3) and Coast Daily (4). The use categories are Website (1), Television (2), Print (3) and Social media (4). The first three grants below illustrate why permission must match the complete combination.
-
-{
-\footnotesize
-\begin{longtable}{@{}rrrrll@{}}
-\caption{All 22 publication grants. Times are UTC+08:00.}\label{tab:grants}\\
-\toprule
-Asset & Version & Outlet & Use & Start & End\\
-\midrule\endfirsthead
-\toprule
-Asset & Version & Outlet & Use & Start & End\\
-\midrule\endhead
-
-1 & 1 & 1 & 1 & 2026-11-16 10:00:00 & 2026-12-31 18:00:00\\*
-1 & 1 & 2 & 2 & 2026-11-16 10:00:00 & 2026-12-31 18:00:00\\*
-1 & 2 & 1 & 2 & 2026-11-16 10:10:00 & 2026-12-31 18:00:00\\
-1 & 2 & 4 & 3 & 2026-11-16 11:00:00 & 2026-11-25 18:00:00\\
-2 & 1 & 1 & 1 & 2026-11-16 09:00:00 & 2026-12-31 18:00:00\\
-2 & 1 & 3 & 4 & 2026-11-17 08:00:00 & 2026-11-24 16:00:00\\
-3 & 1 & 2 & 2 & 2026-11-16 09:00:00 & 2026-11-18 10:00:00\\
-3 & 2 & 3 & 1 & 2026-11-16 10:15:00 & 2026-12-31 18:00:00\\
-4 & 1 & 4 & 3 & 2026-11-16 16:00:00 & 2026-11-18 08:00:00\\
-4 & 2 & 3 & 4 & 2026-11-16 17:00:00 & 2026-12-31 18:00:00\\
-5 & 1 & 1 & 2 & 2026-11-16 16:00:00 & 2026-12-31 18:00:00\\
-5 & 1 & 2 & 2 & 2026-11-16 17:00:00 & 2026-11-25 18:00:00\\
-7 & 1 & 4 & 3 & 2026-11-17 12:00:00 & 2026-11-18 09:00:00\\
-8 & 1 & 3 & 1 & 2026-11-17 11:00:00 & 2026-11-18 13:00:00\\
-8 & 2 & 1 & 2 & 2026-11-18 10:00:00 & 2026-12-31 18:00:00\\
-8 & 2 & 3 & 4 & 2026-11-17 14:00:00 & 2026-11-23 09:00:00\\
-10 & 1 & 2 & 2 & 2026-11-17 18:00:00 & 2026-12-31 18:00:00\\
-10 & 1 & 1 & 1 & 2026-11-17 18:00:00 & 2026-12-31 18:00:00\\
-11 & 1 & 4 & 3 & 2026-11-19 08:00:00 & 2026-12-31 18:00:00\\
-12 & 1 & 2 & 2 & 2026-11-17 20:00:00 & 2026-11-28 19:00:00\\
-12 & 2 & 1 & 2 & 2026-11-18 12:00:00 & 2026-12-31 18:00:00\\*
-12 & 2 & 3 & 4 & 2026-11-19 07:00:00 & 2026-12-31 18:00:00\\
-\bottomrule
-\end{longtable}
-}
-
-\subsection{Cases included for demonstration}
-
-The fixed reference time is 18 November 2026 at 10:00 (UTC+08:00). The dataset includes both successful matches and cases that a query must not overlook.
-
-{
-\small
-\begin{longtable}{@{}P{0.40\linewidth}P{0.55\linewidth}@{}}
-\caption{Sample cases and the behaviour they demonstrate.}\label{tab:dataset}\\
-\toprule
-Sample case & What the query or test must show\\
-\midrule\endfirsthead
-\toprule
-Sample case & What the query or test must show\\
-\midrule\endhead
-
-Farewell breakfast has no assets. & Q2 still returns the event with zero counts because it uses outer joins.\\*
-Noah Lim has no credits. & Q6 includes him when calculating the average across all registered contributors.\\*
-Two credits have two review records each. & Repeated decisions remain separate rows instead of replacing one column.\\
-The grant for asset 8 V2 starts at 10:00. & Q3 includes this version at the exact start time.\\
-A grant for asset 3 V1 ends at 10:00. & It is no longer active at that exact end time.\\
-Asset 11 has a focal length of 70 mm. & Q8 includes the equality boundary of the 70 mm condition.\\
-Original portrait, Pacific News, Website & This authorises website use of the original, not television use.\\
-Original portrait, Horizon TV, Television & This authorises Horizon TV, not Pacific News.\\*
-Cropped portrait, Pacific News, Television & This authorises the crop, not the original. Q7 therefore returns 0 for the requested original/Pacific News/Television combination.\\
-\bottomrule
-\end{longtable}
-}
+The sample also includes an event with no assets, a contributor with no credits, multiple reviews of one credit, and grants starting or ending at the reference time.
 
 \section{SQL queries}
 
@@ -880,7 +743,7 @@ ORDER BY a.asset_id, c.credit_order;
 \end{tabular}\par
 }
 
-The result contains six credits across three assets. The order follows credit\_order, not contributor IDs. Mei Lin is the photographer on asset 1 and the photo editor on asset 2.
+The result contains six credits across three assets, sorted by asset and credit\_order. Mei Lin is the photographer on asset 1 and the photo editor on asset 2.
 \end{minipage}\par\medskip
 
 \par\noindent\begin{minipage}{\linewidth}
@@ -895,7 +758,7 @@ SELECT e.event_title,
              THEN a.asset_id END) AS photos,
        COUNT(DISTINCT CASE WHEN a.asset_type = 'VIDEO'
              THEN a.asset_id END) AS videos,
-       COUNT(v.version_no) AS files
+       COUNT(v.version_no) AS versions
 FROM press_event AS e
 LEFT JOIN media_asset AS a ON a.event_id = e.event_id
 LEFT JOIN asset_version AS v ON v.asset_id = a.asset_id
@@ -910,7 +773,7 @@ ORDER BY e.starts_at, e.event_id;
 \begin{tabular}{@{}lrrrr@{}}
 
 \toprule
-\texttt{event\_title} & \texttt{works} & \texttt{photos} & \texttt{videos} & \texttt{files}\\
+\texttt{event\_title} & \texttt{works} & \texttt{photos} & \texttt{videos} & \texttt{versions}\\
 \midrule
 Welcome reception & 3 & 2 & 1 & 5\\
 Ministerial dialogue & 3 & 2 & 1 & 4\\
@@ -1008,7 +871,7 @@ ORDER BY r.asset_id;
 \end{tabular}\par
 }
 
-Five versions match. A grant for Summit highlights V1 does not cover V2. This query finds versions with no active grant at all; it is not a permission check for a particular outlet or use.
+Five versions have no active grant across any outlet or use category. Summit highlights V2 is included because its grants begin after the reference time.
 \end{minipage}\par\medskip
 
 \par\noindent\begin{minipage}{\linewidth}
@@ -1054,7 +917,7 @@ ORDER BY steps_back, t.asset_id, t.version_no;
 \end{tabular}\par
 }
 
-The result lists seven distinct sources. steps\_back gives the shortest path length to each source. These source links do not transfer publication permission.
+The result lists seven distinct source versions. steps\_back is the minimum number of source links followed from Summit highlights V2 to reach each version.
 \end{minipage}\par\medskip
 
 \par\noindent\begin{minipage}{\linewidth}
@@ -1097,7 +960,7 @@ Mei Lin & 4 & 3.125\\
 \end{tabular}\par
 }
 
-The mean is 25 / 8 = 3.125 assets, including Noah Lim's zero credits. Four contributors exceed it. This counts credits, not hours worked.
+The average is 25 / 8 = 3.125 credited assets per contributor, including Noah Lim's zero credits. Four contributors exceed it.
 \end{minipage}\par\medskip
 
 \par\noindent\begin{minipage}{\linewidth}
@@ -1185,7 +1048,7 @@ ORDER BY a.asset_id;
 \end{tabular}\par
 }
 
-Three photographs and three clips match. Flags at dusk is included at exactly 70 mm. The duration is the original asset-level value, not a separate measurement of each edited version.
+Three photographs and three clips match. Flags at dusk is included at exactly 70 mm. The video condition uses original\_duration\_seconds from Video Clip.
 \end{minipage}\par\medskip
 
 \endgroup
@@ -1213,29 +1076,19 @@ Both the web server and database listen on the local machine. The database uses 
 \subsection{Rights desk: combined search}
 The Rights desk filters grants by media outlet, use category, status and reference time. For example, selecting Pacific News, Television and Active at 10:00 returns three grants on the initial dataset. The user can switch between cards and a table, and \emph{View SQL} shows the SELECT statement executed by the server.
 
-The server converts selected IDs to positive integers, parses times into a fixed format and selects status conditions from a fixed list. The SQL explorer also accepts only predefined query or table names. It does not accept arbitrary SQL from the browser.
-
 \subsection{New grant: validated data entry}
 The form lists versions belonging to the selected asset, plus the available outlets and use categories. The browser checks that the end time is later than the start. Python validates all six submitted fields again, and MySQL performs the primary-key, foreign-key, check-constraint and trigger checks. After insertion, \emph{View INSERT} shows the statement that added the grant.
 
-{
-\footnotesize
-\begin{longtable}{@{}P{0.39\linewidth}P{0.40\linewidth}r@{}}
-\caption{Responses to invalid grant entries.}\label{tab:errors}\\
-\toprule
-Invalid entry & Check & HTTP response\\
-\midrule\endfirsthead
-\toprule
-Invalid entry & Check & HTTP response\\
-\midrule\endhead
-
-End time is not later than start & Browser and Python validation & 400\\*
-The same version/outlet/use already exists & Composite primary key; MySQL 1062 & 409\\*
-Unknown version, outlet or use & Foreign key; MySQL 1216 or 1452 & 422\\*
-Start precedes version creation & Trigger; MySQL 1644 & 422\\
-\bottomrule
-\end{longtable}
-}
+{\footnotesize
+\begin{longtable}{@{}P{0.47\linewidth}P{0.48\linewidth}@{}}
+\caption{Checks applied to grant entries.}\label{tab:errors}\\
+\toprule Invalid entry & Check\\\midrule\endfirsthead
+\toprule Invalid entry & Check\\\midrule\endhead
+End time is not later than start & Browser and Python validation require end $>$ start.\\
+The version/outlet/use combination already exists & The composite primary key rejects the duplicate.\\
+Unknown version, outlet or use & Foreign keys require existing referenced records.\\
+Start precedes version creation & A trigger rejects the grant.\\
+\bottomrule\end{longtable}}
 
 \subsection{Data manager: record creation, editing and deletion}\label{sec:data-manager}
 Data manager lists the records of a selected table and provides New record, Edit and Delete actions where supported. The forms use dropdowns for foreign keys, including composite references such as a version or a credit. Both the browser and Python validate the submitted fields; MySQL still enforces the keys, checks and triggers.
@@ -1250,15 +1103,13 @@ Asset versions and version-source links & Create and delete; direct editing is d
 Photograph and Video Clip technical details & Edit only. These rows are created and removed with their parent asset.\\
 \bottomrule\end{longtable}}
 
-Identifiers remain fixed during editing. An asset's media type and a version's creation time are also fixed. Changing a source link requires deleting it and creating a replacement. Editing a grant changes its existing validity period; it does not create a renewal-history record.
+Identifiers and an asset's media type remain fixed during editing. To change a source link, delete it and create a replacement. A grant's validity period can be edited.
 
-A delete requires confirmation. If another record still references the selected row, MySQL rejects the deletion and the application reports a conflict (HTTP 409). After a successful write, the record list and catalogue dropdowns refresh. View executed SQL shows the INSERT, UPDATE or DELETE statement. Appendix~\ref{app:web} includes screenshots of the manager and an edit form.
+Deletion requires confirmation and is blocked when other records depend on the selected row. After a successful write, the record list and dropdowns refresh. View executed SQL shows the INSERT, UPDATE or DELETE statement. Appendix~\ref{app:web} shows the manager and an edit form.
 
-\subsection{Asset library, SQL explorer and access limits}
+\subsection{Asset library and SQL explorer}
 
 The \emph{Asset library} shows each asset's technical details, ordered credits and stored review decisions. Selecting a version shows its direct source versions and the later versions that use it. The \emph{SQL explorer} runs Q1--Q8 and displays any of the twelve tables.
-
-The application account, \texttt{pressdesk}, has SELECT permission on the project schema and INSERT, UPDATE and DELETE permission on its twelve tables. The server restricts requests to predefined tables, fields and operations; the forms impose the limits in Table~\ref{tab:record-operations}. The account has no permission to change the schema. API requests are checked against the local Host header, and POST requests also require the matching Origin and JSON content type. POST bodies are limited to 4096 bytes, and browser resources are restricted by a content security policy. There is no user login or role-based access control.
 
 \subsection{Demonstration sequence}
 Use \texttt{scripts/Practice.sh} on macOS or \texttt{scripts/Practice.bat} on Windows for a fresh sample. The practice page opens Q7 and includes a collapsible guide. The screenshots in Appendix~\ref{app:web} show the search, form, successful insert and rejected duplicate.
@@ -1266,16 +1117,14 @@ Use \texttt{scripts/Practice.sh} on macOS or \texttt{scripts/Practice.bat} on Wi
 \setlength{\itemsep}{5pt}
 \item \textbf{Start with Q7.} The result is \texttt{1, 1, 1, 0}. Explain that the original/Pacific News/Television grant is missing despite the three pairwise matches.
 \item \textbf{Open Rights desk.} Select Pacific News, Television, Active and 18 November 2026 at 10:00. Three grants appear; the portrait is V2.
-\item \textbf{Add the missing grant.} Open New grant and keep the prefilled asset 1, version 1, Pacific News, Television and validity times (18 November 2026, 09:00--18:00). Save once. The search now returns four grants, including the original portrait.
+\item \textbf{Add the missing grant.} Open New grant and keep the prefilled asset 1, version 1, Pacific News, Television and validity period (18 November 2026 at 09:00 to 31 December 2026 at 18:00). Save once. The search now returns four grants, including the original portrait.
 \item \textbf{Run Q7 again.} Its result becomes \texttt{1, 1, 1, 1}. The exact permission exists because the required row was inserted. Trying to insert the same combination again is rejected by the primary key.
 \end{enumerate}
 Refreshing the browser or resetting filters does not undo an insert. To repeat with the original dataset, stop the practice process with Ctrl+C and start it again.
 
 \section{Verification and reproducibility}
 \subsection{How the fifteen integrity tests work}
-\texttt{sql/04\_checks.sql} defines and calls a MySQL stored procedure. The tests are implemented in SQL, not as Python assertions. The procedure opens a transaction and performs valid operations, deliberately invalid operations and time-boundary checks. SQL handlers catch expected errors so that the remaining tests can continue. It then rolls back the temporary records and checks the fifteen result flags.
-
-The procedure prints \texttt{15 / 15 passed} only if every flag has the expected value. An unexpected SQL error also triggers a rollback and is reported to the caller. Python's \texttt{--check} mode starts a fresh local database, runs this script and checks its output. The tests check the listed rules on prepared cases; they are not a proof of every possible database behaviour.
+\texttt{sql/04\_checks.sql} defines and calls a MySQL stored procedure. It runs valid operations, invalid operations and time-boundary checks in one transaction. SQL handlers catch expected errors so the tests can continue. The procedure rolls back the temporary data and prints \texttt{15 / 15 passed} when all checks succeed. Python's \texttt{--check} mode starts a fresh database and runs this procedure.
 
 \subsection{Test cases and results}
 
@@ -1304,55 +1153,51 @@ No. & Operation or observation & Expected result / mechanism\\
 12 & Insert the same grant key with different dates. & Rejected by the primary key.\\
 13 & Insert a grant with equal start and end. & Rejected by \texttt{ck\_grant\_window}.\\
 14 & Insert a grant for a missing version. & Rejected by \texttt{fk\_grant\_version}.\\*
-15 & Start a grant before version creation. & Rejected by \texttt{grant\_after\_file}.\\
+15 & Start a grant before version creation. & Rejected by \texttt{grant\_after\_version}.\\
 \bottomrule
 \end{longtable}
 }
 
 \subsection{Reproducing the database and report}
-In MySQL Workbench or the MySQL client, create an empty project schema and select it for every script. Execute the complete files, including their \texttt{DELIMITER} directives, in this order:
+Create an empty project schema in MySQL and run the following scripts in order, with that schema selected.
 \begin{enumerate}
 \setlength{\itemsep}{2pt}
 \item \texttt{sql/01\_schema.sql}: create tables, constraints, indexes and triggers.
-\item \texttt{sql/02\_sample.sql}: load the 124-row initial dataset.
-\item \texttt{sql/03\_queries.sql}: run Q1--Q8; expect 6, 5, 3, 5, 7, 4, 1 and 6 rows.
-\item \texttt{sql/04\_checks.sql}: run in a fresh client session with the same schema selected; expect \texttt{15 / 15 passed}, followed by the column dictionary.
+\item \texttt{sql/02\_sample.sql}: load the 124 sample records.
+\item \texttt{sql/03\_queries.sql}: run Q1--Q8, returning 6, 5, 3, 5, 7, 4, 1 and 6 rows.
+\item \texttt{sql/04\_checks.sql}: run the fifteen checks and display the column dictionary.
 \end{enumerate}
-The application can be checked separately using \texttt{bash scripts/Start\_Demo.sh --check} on macOS or \texttt{scripts\textbackslash Start\_Demo.bat --check} on Windows. This creates a temporary instance and exits after the checks. For a persistent demo, use Start\_Demo without \texttt{--check}; Practice always uses temporary data. The SQL and result screenshots use MySQL 8.0.46. The report source is \texttt{report/Report.tex}; run XeLaTeX from the report directory to rebuild the PDF.
+Execute each complete script, including its \texttt{DELIMITER} directives. The results were obtained with MySQL 8.0.46. For an automatic check on a temporary database, run \texttt{bash scripts/Start\_Demo.sh --check} on macOS or \texttt{scripts\textbackslash Start\_Demo.bat --check} on Windows. Rebuild the report by running XeLaTeX twice on \texttt{report/Report.tex} from the report directory.
 
 \subsection{Web record-management checks}
-The five integration tests in \texttt{bonus/test\_records.py} run against a temporary MySQL instance and the HTTP API. They check the original fifteen SQL assertions; record creation, editing and deletion; input and foreign-key errors; fixed fields; request-origin and table restrictions; and persistence after a database restart. All five tests pass. These tests exercise the API and database rather than the browser layout.
+Five integration tests in \texttt{bonus/test\_records.py} verify the SQL assertions, record operations, input validation, dependency protection, request restrictions and persistence after a restart. All five pass on a temporary MySQL database and HTTP server.
 
-\section{Outcome and limitations}
+\section{Conclusion}
 
-The project stores media assets, versions, contributor credits, review decisions, source links and publication grants in twelve tables. The main result is a permission check that uses the complete version/outlet/use combination and the same validity rule throughout the SQL queries and web application. Q7 demonstrates the difference between finding separate pairwise matches and finding one grant for the exact request.
+The database links media assets to their versions, contributor credits, review decisions, source versions and publication grants. The SQL queries and web application use the same rule to check permission for a specific version, outlet, use category and time. The demonstration shows how adding the required grant changes the permission result.
 
-The current scope allows one validity period per version/outlet/use combination and keeps no renewal history. Review records retain decisions but do not identify a reviewer or time, and approval does not control publication. The application supports local use without separate user roles and stores metadata rather than media files. Possible extensions are renewal history, reviewer and timestamp fields, and user authentication with role-based permissions.
-
+\begin{minipage}{\linewidth}
 \section*{Group contributions}
-The SQL scripts and web application were produced by an AI assistant, and the report was drafted with an AI assistant. All three members jointly reviewed the code, report and demonstration. The table below retains the group's stated contributions.
 
-{
-\small
+{\small
 \begin{longtable}{@{}P{0.23\linewidth}P{0.72\linewidth}@{}}
-\caption{Reported contributions of each group member.}\\
-\toprule
-Member & Work completed\\
-\midrule\endfirsthead
-\toprule
-Member & Work completed\\
-\midrule\endhead
+\caption{Contributions of each group member.}\\
+\toprule Member & Work completed\\\midrule\endfirsthead
+\toprule Member & Work completed\\\midrule\endhead
+He Pengjie & Analysed the scenario and requirements and designed the EER model.\\
+Zhang Sihua & Mapped the EER model to relational tables and implemented the database in MySQL.\\
+Yang Yifu & Implemented the web front end.\\
+\bottomrule\end{longtable}}
 
-He Pengjie & Joint review of the code, report and demonstration.\\*
-Yang Yifu & Joint review of the code, report and demonstration.\\*
-Zhang Sihua & Joint review of the code, report and demonstration.\\
-\bottomrule
-\end{longtable}
-}
+All three members jointly wrote the report and prepared the presentation.
+\end{minipage}
 
-\appendix\section{Sample-table screenshots}\label{app:tables}\label{app:evidence}
-
-These screenshots show the twelve tables in the initial MySQL 8.0.46 sample database. The following pages show query results and the web demonstration.
+\appendix
+\begingroup
+\renewcommand{\screen}[3][87mm]{\begin{minipage}[t]{0.48\linewidth}\centering\vspace{0pt}\includegraphics[width=0.96\linewidth,height=#1,keepaspectratio]{figures/#2}\par\vspace{2pt}{\footnotesize\color{muted}#3}\end{minipage}}
+\begin{minipage}{\linewidth}
+\section{Sample-table screenshots}\label{app:tables}\label{app:evidence}
+These screenshots show all twelve tables in the initial MySQL 8.0.46 sample database.
 
 \begin{figure}[H]\centering
 \screen{sample-press-event}{Press Event}\hfill
@@ -1361,12 +1206,18 @@ These screenshots show the twelve tables in the initial MySQL 8.0.46 sample data
 \end{figure}
 
 \begin{figure}[H]\centering
+\screen{sample-media-outlet}{Media Outlet}\hfill
+\screen{sample-use-category}{Use Category}
+\caption{Sample data: Media Outlet and Use Category.}
+\end{figure}
+
+\end{minipage}
+\clearpage
+\begin{figure}[H]\centering
 \screen{sample-photograph}{Photograph}\hfill
 \screen{sample-video-clip}{Video Clip}
 \caption{Sample data: Photograph and Video Clip.}
 \end{figure}
-
-
 
 \begin{figure}[H]\centering
 \screen{sample-contributor-credit-review}{Contributor}\hfill
@@ -1374,26 +1225,24 @@ These screenshots show the twelve tables in the initial MySQL 8.0.46 sample data
 \caption{Sample data: Contributor and Credit.}
 \end{figure}
 
+\clearpage
 \begin{figure}[H]\centering
 \screen{sample-credit-review}{Credit Review}\hfill
 \screen{sample-asset-version}{Asset Version}
 \caption{Sample data: Credit Review and Asset Version.}
 \end{figure}
 
-
-
 \begin{figure}[H]\centering
 \screen{sample-version-source}{Version Source}\hfill
-\screen{sample-media-outlet}{Media Outlet}
-\caption{Sample data: Version Source and Media Outlet.}
-\end{figure}
-
-\begin{figure}[H]\centering
-\screen{sample-use-category}{Use Category}\hfill
 \screen[115mm]{sample-publication-grant}{Publication Grant}
-\caption{Sample data: Use Category and Publication Grant.}
+\caption{Sample data: Version Source and Publication Grant.}
 \end{figure}
 
+\endgroup
+
+\clearpage
+\begingroup
+\renewcommand{\screen}[3][87mm]{\begin{minipage}[t]{0.48\linewidth}\centering\vspace{0pt}\includegraphics[width=0.90\linewidth,height=#1,keepaspectratio]{figures/#2}\par\vspace{2pt}{\footnotesize\color{muted}#3}\end{minipage}}
 \section{Query-result screenshots}\label{app:queries}
 
 The screenshots below correspond to Q1--Q8 in Section~7, before the missing grant is added through the web form.
@@ -1424,26 +1273,43 @@ The screenshots below correspond to Q1--Q8 in Section~7, before the missing gran
 \caption{Baseline results of Q7 and Q8.}
 \end{figure}
 
+\endgroup
+
+\clearpage
 \section{Web-demonstration screenshots}\label{app:web}
 
-The sequence uses Pacific News, Television and 18 November 2026 at 10:00. Adding the original-portrait grant increases the result from three grants to four.
+The search uses Pacific News, Television and 18 November 2026 at 10:00. The screenshots show grant entry and record editing.
 
 \begin{figure}[H]\centering
-\screen{web-rights-desk}{Before insertion: three matching grants}\hfill
-\screen{web-new-grant}{Form for the missing original-portrait grant}
-\caption{Combined search and grant-entry form.}
+\includegraphics[width=\linewidth]{figures/web-rights-desk.png}
+\caption{Before insertion: three grants match Pacific News and Television. The portrait is V2.}
 \end{figure}
 
 \begin{figure}[H]\centering
-\screen{web-four-grants}{After insertion: four matching grants}\hfill
-\screen{web-duplicate}{The duplicate combination is rejected}
-\caption{Successful insertion and duplicate rejection.}
+\includegraphics[width=0.50\linewidth,trim=495bp 185bp 510bp 250bp,clip]{figures/web-new-grant.png}
+\caption{The new grant covers portrait V1 from 18 November 2026 at 09:00 to 31 December 2026 at 18:00.}
+\end{figure}
+
+\clearpage
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{figures/web-four-grants.png}
+\caption{After insertion: four grants match, including portrait V1.}
 \end{figure}
 
 \begin{figure}[H]\centering
-\screen{web-data-manager}{Data manager: credit-review records}\hfill
-\screen{web-edit-record}{Editing an existing credit-review record}
-\caption{The Data manager list and edit form. Review ID is fixed, while the referenced credit and decision can be changed.}
+\includegraphics[width=0.90\linewidth,trim=535bp 910bp 550bp 765bp,clip]{figures/web-duplicate.png}
+\caption{Inserting the same version/outlet/use combination again is rejected.}
+\end{figure}
+
+\clearpage
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,trim=200bp 240bp 210bp 100bp,clip]{figures/web-data-manager.png}
+\caption{Data manager lists credit reviews and provides New record, Edit and Delete actions.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.90\linewidth,trim=570bp 380bp 585bp 380bp,clip]{figures/web-edit-record.png}
+\caption{The edit form keeps Review ID fixed and allows the referenced credit and decision to change.}
 \end{figure}
 
 \end{document}

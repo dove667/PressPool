@@ -111,7 +111,7 @@ pre{font: .93rem/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywh
 .tools input{min-width:220px}
 .empty{grid-column:1/-1;padding:56px 15px;text-align:center;background:white;color:var(--gray);border-radius:12px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.file{margin-top:10px;color:var(--gray);overflow-wrap:anywhere}
+.version-time{margin-top:10px;color:var(--gray);overflow-wrap:anywhere}
 .manager-tools{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,2fr) auto;gap:18px;align-items:end;background:#fff;padding:20px;border:1px solid var(--soft);border-radius:12px}
 #recordStatus{margin:18px 0 12px;color:var(--gray);font-size:.92rem;min-height:25px}
 .record-table{overflow:auto;border:1px solid var(--soft);border-radius:10px;background:#fff}

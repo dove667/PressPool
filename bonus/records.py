@@ -63,7 +63,7 @@ SPECS = {
         references=[reference("asset_id contributor_id", "credit", "asset_id contributor_id", "Credit to review")]),
     "asset_version": table("Asset versions", "asset_id version_no", [ident("asset_id", "Asset ID"),
         ident("version_no", "Version number", 65535), moment("created_at", "Created at")], references=[ASSET],
-        immutable=["created_at"], note="Version identity and creation time are fixed. Create a new version for a different file; delete only when no grants or source links reference it."),
+        immutable=["created_at"], note="Version identity and creation time are fixed. Create a new version to record an edit; delete only when no grants or source links reference it."),
     "version_source": table("Version sources", "asset_id version_no source_asset_id source_version_no", [
         ident("asset_id", "Asset ID"), ident("version_no", "Version number", 65535),
         ident("source_asset_id", "Source asset ID"), ident("source_version_no", "Source version number", 65535)],

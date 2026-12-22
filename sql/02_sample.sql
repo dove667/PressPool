@@ -1,5 +1,4 @@
--- All names, events, file locations and permissions are fictional course data.
--- File URIs identify press-pool objects. They are not public download links.
+-- All names, events and permissions are fictional course data.
 -- The seed is all-or-nothing. A repeat run preserves demo entries and user edits.
 -- Run after 01_schema.sql in the same selected database.
 SET NAMES utf8mb4;

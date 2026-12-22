@@ -48,7 +48,7 @@ if [ "$status" -ne 0 ]; then
   echo
   echo "Check the error above and confirm MySQL Server 8.0.29 or later is installed."
   echo "If needed, point MYSQL_BIN to the folder containing mysql and mysqld."
-  echo "See README.txt for setup and troubleshooting."
+  echo "See README.md for setup and troubleshooting."
   fail
 fi
 exit "$status"

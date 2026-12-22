@@ -8,13 +8,13 @@ JOIN contributor AS p ON p.contributor_id = c.contributor_id
 WHERE e.event_id = 1
 ORDER BY a.asset_id, c.credit_order;
 
--- Q2. Which events still have no coverage, and how many works and files exist per event?
--- Count each work once even when the join expands it to several file versions.
+-- Q2. Which events still have no coverage, and how many assets and versions exist per event?
+-- Count each work once even when the join expands it to several asset versions.
 SELECT e.event_title,
        COUNT(DISTINCT a.asset_id) AS works,
        COUNT(DISTINCT CASE WHEN a.asset_type = 'PHOTO' THEN a.asset_id END) AS photos,
        COUNT(DISTINCT CASE WHEN a.asset_type = 'VIDEO' THEN a.asset_id END) AS videos,
-       COUNT(v.version_no) AS files
+       COUNT(v.version_no) AS versions
 FROM press_event AS e
 LEFT JOIN media_asset AS a ON a.event_id = e.event_id
 LEFT JOIN asset_version AS v ON v.asset_id = a.asset_id
@@ -50,8 +50,8 @@ WHERE r.rn = 1 AND NOT EXISTS (
 )
 ORDER BY r.asset_id;
 
--- Q5. Which source files went into Summit highlights V2, directly or through earlier edits?
--- Traverse backwards from (12,2). If a file occurs on several paths, show its shortest depth.
+-- Q5. Which source versions went into Summit highlights V2, directly or through earlier edits?
+-- Traverse backwards from (12,2). If a version occurs on several paths, show its shortest depth.
 WITH RECURSIVE ancestry AS (
     SELECT source_asset_id AS asset_id, source_version_no AS version_no, 1 AS depth
     FROM version_source

@@ -62,7 +62,7 @@ function showLibrary(){
   if(!list.length) empty($('library'),'No assets match this title, event or media type.');
 }
 function creditRow(credit){
-  // A review belongs to the byline on this work, across all file versions.
+  // A review belongs to the byline on this work, across all asset versions.
   const entries=catalog.reviews.filter(r=>r.asset_id===credit.asset_id && r.contributor_id===credit.contributor_id);
   const tags=entries.map(r=>{
     const state=r.decision==='Approved'?'approved':r.decision==='Rejected'?'rejected':'revision';
@@ -89,7 +89,7 @@ function detail(id,number,grant){
       '<h3>Credits and reviews</h3><ol class="credit-list">'+(credits.map(creditRow).join('')||
        '<li class="credit-row">No credits recorded.</li>')+'</ol>'+
       '<h3>Versions</h3><div class="line">'+versions(id).map(v=>jump(id,v.version_no,'A'+id+' / V'+v.version_no,number===v.version_no)).join('')+'</div>'+
-      (row?'<p class="file">'+stamp(row.created_at)+'</p><h3>Source files</h3><div class="line">'+(sources.join('')||'<p>Original file · No earlier sources</p>')+'</div>':'<p>No file versions yet.</p>')+
+      (row?'<p class="version-time">'+stamp(row.created_at)+'</p><h3>Source versions</h3><div class="line">'+(sources.join('')||'<p>Original version · No earlier sources</p>')+'</div>':'<p>No asset versions yet.</p>')+
       (next.length?'<h3>Used in</h3><div class="line">'+next.join('')+'</div>':'')+
       (row?'<div class="actions"><button id="fromDetails" class="primary">New grant for V'+number+'</button></div>':'');
   if(a.asset_type==='PHOTO'&&Number(number)>1)box.querySelector('.picture').classList.add('crop');

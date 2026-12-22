@@ -75,8 +75,8 @@ CREATE TABLE IF NOT EXISTS credit_review (
     CONSTRAINT ck_review_decision CHECK (decision IN ('Approved','Needs revision','Rejected'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- A version is one file of a work. Version numbers are local to the work;
--- no separate identifier, path, or file format is stored.
+-- An asset version represents the original or an edit of a media asset.
+-- Version numbers are local to the asset.
 CREATE TABLE IF NOT EXISTS asset_version (
     asset_id    INT UNSIGNED NOT NULL,
     version_no  SMALLINT UNSIGNED NOT NULL,
@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS asset_version (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- An edge points from a derivative to one direct source. Both endpoints are
--- version keys. The original files have no outgoing edges.
+-- version keys. Original versions have no outgoing edges.
 CREATE TABLE IF NOT EXISTS version_source (
     asset_id          INT UNSIGNED NOT NULL,
     version_no        SMALLINT UNSIGNED NOT NULL,
@@ -222,23 +222,23 @@ END$$
 CREATE TRIGGER IF NOT EXISTS lineage_keep_endpoints BEFORE UPDATE ON version_source
 FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Replace a source link by deleting and reinserting it'$$
 
--- A file cannot be published before it exists. The version key is valid here
+-- An asset version cannot be published before it exists. The version key is valid here
 -- because the foreign key rejects a grant for a version that does not exist.
-CREATE TRIGGER IF NOT EXISTS grant_after_file BEFORE INSERT ON publication_grant
+CREATE TRIGGER IF NOT EXISTS grant_after_version BEFORE INSERT ON publication_grant
 FOR EACH ROW
 BEGIN
     IF NEW.valid_from < (SELECT created_at FROM asset_version
                          WHERE asset_id = NEW.asset_id AND version_no = NEW.version_no) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A grant cannot start before its file version exists';
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A grant cannot start before its asset version exists';
     END IF;
 END$$
 
-CREATE TRIGGER IF NOT EXISTS grant_keep_after_file BEFORE UPDATE ON publication_grant
+CREATE TRIGGER IF NOT EXISTS grant_update_version BEFORE UPDATE ON publication_grant
 FOR EACH ROW
 BEGIN
     IF NEW.valid_from < (SELECT created_at FROM asset_version
                          WHERE asset_id = NEW.asset_id AND version_no = NEW.version_no) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A grant cannot start before its file version exists';
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A grant cannot start before its asset version exists';
     END IF;
 END$$
 
